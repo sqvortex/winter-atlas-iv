@@ -91,7 +91,6 @@
   };
   const NN = polar([56.327, 44.006]);           // ≈69°, ≈1077 км
   const B = NN.b;
-  const MOSCOW = polar([55.756, 37.617]);
   // реки по городам на их берегах (приблизительно, для узнаваемости)
   const RIVERS = [
     // Волга: Ржев — Тверь — Дубна — Углич — Рыбинск — Ярославль — Кострома — Кинешма — Юрьевец — Городец — Нижний — Лысково — Чебоксары
@@ -169,6 +168,13 @@
       const a=(i+.5)*Math.PI/4;
       el('circle',{cx:cx+Math.cos(a)*R*.903,cy:cy+Math.sin(a)*R*.903,r:1.75,fill:'url(#brass)'},svg);
     }
+    // Редкие кристаллы на металле лежат под делениями и буквами.
+    const frost = rng(310), rimFrost = el('g', { fill: '#dbf4ff' }, svg);
+    for (let i = 0; i < 240; i++) {
+      const t = frost() * 2 * Math.PI, r = R * (.815 + frost() * .127);
+      el('circle', { cx: cx + r * Math.cos(t), cy: cy + r * Math.sin(t),
+        r: .25 + frost() * .65, opacity: .04 + frost() * .15 }, rimFrost);
+    }
     const tk = el('g', {}, svg), step = R > 160 ? 2 : 3;
     for (let a = 0; a < 360; a += step) {
       if (a % 90 === 0) continue;
@@ -209,7 +215,12 @@
 
     // маршрут-нить Минск → Нижний (прошивается на верном слове)
     const nn = pt(NN), tip0 = pt({ b: B, km: (R * 0.1) / K });
-    route = el('path', { class: 'lk-route', d: `M${tip0.map(f)} L${nn.map(f)}` }, svg);
+    const d = `M${tip0.map(f)} L${nn.map(f)}`;
+    const yarn = el('g', { class: 'lk-yarn', 'stroke-linecap': 'round' }, svg);
+    el('path', { d, stroke: '#fafcff', 'stroke-width': 3.6 }, yarn);
+    el('path', { d, stroke: '#374555', 'stroke-width': 2.25 }, yarn);
+    el('path', { d, stroke: '#cdd5dc', 'stroke-width': .85, 'stroke-dasharray': '1.1 2.1', transform: 'translate(0 -.32)' }, yarn);
+    route = el('path', { class: 'lk-route', d }, svg);
     routeLen = route.getTotalLength();
     route.style.strokeDasharray = `0 ${routeLen + 20}`;
     route.style.visibility = 'hidden';
@@ -229,8 +240,6 @@
       const sw = { a: -5 };
       tailA = REDUCE ? null : animate(sw, { a: 7, duration: 2400, loop: true, alternate: true, ease: 'inOutSine', onUpdate: () => tail.setAttribute('transform', `rotate(${sw.a.toFixed(2)})`) });
     }
-    const ms = pt(MOSCOW);
-    city(ms, 'lk-city lk-city--mos', 'Москва', 4, 21, 'middle');
     const fs = Math.max(13, R * 0.085);
     const her = city(nn, 'lk-city lk-city--her', 'Нижний Новгород', -9, -fs * 0.5, 'end');
     herG = her.g; herDot = her.dot; herLab = her.lab;
@@ -270,7 +279,7 @@
   const fx = document.createElementNS(NS, 'svg'); fx.setAttribute('class', 'lk-fx'); fx.setAttribute('aria-hidden', 'true');
   // города и кончик нити — поверх инея, чтобы названия читались и на замёрзшем стекле
   const labs = document.createElementNS(NS, 'svg'); labs.setAttribute('class', 'lk-labs'); labs.setAttribute('aria-hidden', 'true');
-  svg.after(iceCv, labs, fx);
+  svg.after(iceCv, fx, labs);
   const ictx = iceCv.getContext('2d');
   let IN, iRGB, iA, iM, iImg, i32, sparks = [], lastTh = -1, raf = 0;
 
@@ -290,6 +299,9 @@
     IN = Math.round(S * dpr);
     iceCv.width = iceCv.height = IN;
     Object.assign(iceCv.style, { left: f(X) + 'px', top: f(Y) + 'px', width: S + 'px', height: S + 'px', transformOrigin: `${f(cx - X)}px ${f(cy - Y)}px` });
+    const glass = R * .8 - .65;
+    iceCv.style.clipPath = `circle(${glass}px at 50% 50%)`;
+    const [nx, ny] = pt(NN), dx = (nx - cx) / (.7 * R), dy = (ny - cy) / (.7 * R);
     const off = document.createElement('canvas'); off.width = off.height = IN;
     const g = off.getContext('2d');
     const img = g.createImageData(IN, IN), d = img.data;
@@ -297,18 +309,16 @@
     const c0 = IN / 2, k = 1 / (R * dpr);   // пиксели → доли радиуса компаса
     for (let y = 0; y < IN; y++) for (let x = 0; x < IN; x++) {
       const ux = (x - c0) * k, uy = (y - c0) * k, r = Math.hypot(ux, uy);
-      if (r > 1.05) continue;
+      if (r > .8) continue;
       const i = y * IN + x, n = fbm(ux * 3.2 + 5, uy * 3.2 + 5, 4), nf = vnoise(ux * 40, uy * 40);
-      let a;
-      if (r < 0.8) {   // стекло: молочная наледь, у края гуще, вдоль кромки — валик льда
-        a = 0.6 + 0.24 * sm(0.2, 0.8, r) + (n - 0.5) * 0.5 + 0.2 * Math.exp(-(((r - 0.785) / 0.028) ** 2)) + (nf - 0.5) * 0.1;
-      } else {         // ободок: зернистая изморозь
-        a = (0.24 + (n - 0.5) * 0.32 + (nf - 0.5) * 0.28) * (1 - sm(0.985, 1.05, r));
-      }
-      a = clamp(a, 0, 0.92);
+      // Иней чуть тоньше в узкой полосе над нитью. Ветки рисуются поверх.
+      const along = ux * dx + uy * dy, across = (ux * dy - uy * dx) * R;
+      const relief = sm(.07, .13, along) * (1 - sm(.69, .73, along)) * Math.exp(-across * across / 15);
+      const density = .6 + .24 * sm(.2, .8, r) + (n - .5) * .5 + .2 * Math.exp(-(((r - .785) / .028) ** 2)) + (nf - .5) * .1;
+      const a = clamp(density, 0, .92) * (1 - .55 * relief);
       const w = clamp(0.55 + (n - 0.5) * 0.9 + (nf - 0.5) * 0.3, 0, 1);   // белее или голубее
       d[i * 4] = 206 + 46 * w; d[i * 4 + 1] = 222 + 31 * w; d[i * 4 + 2] = 234 + 20 * w; d[i * 4 + 3] = a * 255;
-      iM[i] = clamp(r * 0.88 + (fbm(ux * 2.2 - 3, uy * 2.2 + 7, 3) - 0.5) * 0.36 + (r > 0.8 ? 0.07 : 0), 0, 1) * 255;
+      iM[i] = clamp(r * 0.88 + (fbm(ux * 2.2 - 3, uy * 2.2 + 7, 3) - 0.5) * 0.36, 0, 1) * 255;
     }
     g.putImageData(img, 0, 0);
 
@@ -348,14 +358,22 @@
     sparks.forEach((sp) => sp.a && sp.a.pause());
     fx.textContent = '';
     fx.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    el('defs', {}, fx).innerHTML = `<clipPath id="lkFxClip"><circle cx="${cx}" cy="${cy}" r="${R * 0.79}"/></clipPath>`;
+    el('defs', {}, fx).innerHTML = `<clipPath id="lkFxClip"><circle cx="${cx}" cy="${cy}" r="${glass}"/></clipPath>
+      <radialGradient id="lkWater" cx=".59" cy=".65" r=".68">
+        <stop stop-color="#fff" stop-opacity=".04"/>
+        <stop offset=".45" stop-color="#dbf2ff" stop-opacity=".12"/>
+        <stop offset=".72" stop-color="#53708a" stop-opacity=".21"/>
+        <stop offset=".94" stop-color="#223e58" stop-opacity=".56"/>
+        <stop offset="1" stop-color="#607f99" stop-opacity=".12"/>
+      </radialGradient>`;
+    const crystals = el('g', { 'clip-path': 'url(#lkFxClip)' }, fx);
     sparks = [];
     const sq = rng(77);
     for (let i = 0; i < 15; i++) {
-      const t = sq() * Math.PI * 2, rr = 0.3 + sq() * 0.66, x = cx + Math.cos(t) * rr * R, y = cy + Math.sin(t) * rr * R;
+      const t = sq() * Math.PI * 2, rr = 0.3 + sq() * 0.46, x = cx + Math.cos(t) * rr * R, y = cy + Math.sin(t) * rr * R;
       const ix = Math.round((x - X) * dpr), iy = Math.round((y - Y) * dpr), m = iM[iy * IN + ix] / 255;
       const s = R * (0.022 + sq() * 0.022);
-      const gw = el('g', { class: 'lk-spark', transform: `translate(${f(x)} ${f(y)})` }, fx);
+      const gw = el('g', { class: 'lk-spark', transform: `translate(${f(x)} ${f(y)})` }, crystals);
       const gi = el('g', {}, gw);
       el('path', { d: `M0,${-s} Q0,0 ${s},0 Q0,0 0,${s} Q0,0 ${-s},0 Q0,0 0,${-s}Z` }, gi);
       el('circle', { r: f(s * 0.16) }, gi);
@@ -401,38 +419,53 @@
   // сколько льда сходит на k верных букв (всего букв 7, на седьмой — вход)
   const lvl = (k) => (k ? 0.12 + 0.56 * Math.min(k, 6) / 6 : 0);
 
-  // капля: собирается у кромки льда и сбегает по стеклу, оставляя мокрый след
-  const dropPath = (r) => `M0,${f(-r * 1.55)} C${f(r * 0.45)},${f(-r * 0.7)} ${f(r)},${f(-r * 0.15)} ${f(r)},${f(r * 0.3)} A${f(r)},${f(r)} 0 0 1 ${f(-r)},${f(r * 0.3)} C${f(-r)},${f(-r * 0.15)} ${f(-r * 0.45)},${f(-r * 0.7)} 0,${f(-r * 1.55)}Z`;
+  // Две бусинки конденсата объединяются. До слияния их удерживает стекло.
+  let lane = 0;
   function drip(n) {
     if (REDUCE) return;
-    for (let j = 0; j < n; j++) {
-      const rf = clamp(ice.th / 0.88, 0.14, 0.74) * R;
-      const t = (Math.random() - 0.5) * 2.4, x0 = cx + Math.sin(t) * rf, y0 = cy - Math.cos(t) * rf;
-      const yb = cy + Math.sqrt(Math.max(0, (R * 0.76) ** 2 - (x0 - cx) ** 2));
-      const L = Math.min(R * (0.16 + Math.random() * 0.22), yb - y0 - 8);
-      if (L < 12) continue;
-      const r = R * (0.018 + Math.random() * 0.01), ph = Math.random() * 6;
-      const g = el('g', { 'clip-path': 'url(#lkFxClip)' }, fx);
-      const sh = el('path', { class: 'lk-drop-trail-sh', 'stroke-width': f(r * 1.5) }, g);
-      const tr = el('path', { class: 'lk-drop-trail', 'stroke-width': f(r * 0.8) }, g);
-      const dg = el('g', { transform: `translate(${f(x0)} ${f(y0)})` }, g);
-      const body = el('g', {}, dg);
-      el('path', { class: 'lk-drop-body', d: dropPath(r) }, body);
-      el('ellipse', { class: 'lk-drop-hi', cx: f(-r * 0.32), cy: f(r * 0.12), rx: f(r * 0.2), ry: f(r * 0.34), opacity: 0.9 }, body);
-      utils.set(body, { scale: 0 });
-      const o = { p: 0 }, pts = [];
-      const delay = 120 + j * 280 + Math.random() * 200;
-      animate(body, { scale: [0, 1], duration: 380, delay, ease: 'outBack(2)' });
-      animate(o, {
-        p: 1, duration: 1500 + Math.random() * 900, delay: delay + 300, ease: 'inQuad',
+    const free = (n === 4 ? 5 : 4) - fx.querySelectorAll('.lk-water').length;
+    for (let j = 0; j < Math.min(n, free); j++) {
+      const side = [-.78, .44, -.36, .86][lane++ % 4];
+      const front = R * clamp(ice.th / .88 + .07, .19, .67);
+      const x = cx + front * side, y = cy - front * Math.sqrt(1 - side * side);
+      const radius = R * (.017 + Math.random() * .006) / Math.max(.68, kbT.s);
+      const distance = Math.min(R * (.21 + Math.random() * .21),
+        cy + Math.sqrt((R * .74) ** 2 - (x - cx) ** 2) - y);
+      const group = el('g', { class: 'lk-water', 'clip-path': 'url(#lkFxClip)', opacity: 0 }, fx);
+      const trail = el('path', { fill: 'none', stroke: '#60869d', 'stroke-width': radius,
+        'stroke-linecap': 'round' }, group);
+      const sheen = el('path', { fill: 'none', stroke: '#fff', 'stroke-width': radius * .44,
+        transform: 'translate(-.6 0)' }, group);
+      const bead = () => {
+        const g = el('g', {}, group);
+        el('ellipse', { cy: .19, rx: .98, ry: .94, fill: '#163650', opacity: .09 }, g);
+        el('circle', { r: 1, fill: 'url(#lkWater)' }, g);
+        el('ellipse', { cx: -.36, cy: -.52, rx: .28, ry: .15, fill: '#fff', opacity: .94,
+          transform: 'rotate(-32 -.36 -.52)' }, g);
+        el('ellipse', { cx: .18, cy: .62, rx: .39, ry: .18, fill: '#fff', opacity: .62 }, g);
+        return (a, b, r, stretch = 1) => g.setAttribute('transform',
+          `translate(${f(a)} ${f(b)}) scale(${f(r / stretch)} ${f(r * stretch)})`);
+      };
+      const main = bead(), small = bead(), state = { t: 0 };
+      const drift = radius * (Math.random() - .5) * 1.8;
+      animate(state, {
+        t: 1, duration: 2300 + Math.random() * 600, delay: 100 + j * 170, ease: 'linear',
         onUpdate: () => {
-          const x = x0 + Math.sin(o.p * 6 + ph) * r * 0.5, y = y0 + L * o.p;
-          pts.push(`${f(x)},${f(y)}`);
-          const d = `M${f(x0)},${f(y0)}L${pts.join('L')}`;
-          sh.setAttribute('d', d); tr.setAttribute('d', d);
-          dg.setAttribute('transform', `translate(${f(x)} ${f(y)})`);
+          const t = state.t, merge = sm(.16, .29, t), run = clamp((t - .28) / .48, 0, 1);
+          // Нарастание скорости с выходом на вязкое скольжение.
+          const p = run * run * (1.6 - .6 * run);
+          const a = x + drift * p * Math.sin(4 * p), b = y + distance * p;
+          const satellite = .58 * sm(.05, .18, t) * (1 - merge);
+          const size = Math.cbrt(.805 * sm(0, .19, t) ** 3 + .195 * merge);
+          group.style.opacity = sm(0, .09, t) * (1 - sm(.82, 1, t));
+          small(x + radius * (1 - merge), y - radius * 2.2 * (1 - merge), radius * satellite);
+          main(a, b, radius * size * (1 - sm(.72, .93, t)), 1 + .21 * Math.sin(Math.PI * run));
+          const path = `M${f(x)} ${f(y)} Q${f(x + drift * p)} ${f(y + distance * p / 2)} ${f(a)} ${f(b)}`;
+          const wet = sm(.28, .42, t) * (1 - sm(.59, 1, t));
+          trail.setAttribute('d', path); sheen.setAttribute('d', path);
+          trail.style.opacity = .16 * wet; sheen.style.opacity = .52 * wet;
         },
-        onComplete: () => play(g, { opacity: 0, duration: 700, ease: 'inQuad' }).then(() => g.remove()),
+        onComplete: () => group.remove(),
       });
     }
   }
@@ -560,6 +593,7 @@
     // нить прошивается от Минска к её городу, город загорается
     herG.classList.add('is-found');
     animate(tail, { opacity: 0, duration: D(500), ease: 'inQuad', onComplete: () => tailA && tailA.pause() });
+    animate(svg.querySelector('.lk-yarn'), { opacity: 0, duration: D(600) });
     route.style.visibility = '';
     const o = { p: 0 };
     await play(o, { p: 1, duration: D(1100), ease: 'inOutSine', onUpdate: () => { route.style.strokeDasharray = `${f(routeLen * o.p)} ${f(routeLen + 20)}`; } });
@@ -616,7 +650,7 @@
 
   const go = async () => {
     layout(); setNeedle();
-    animate([svg, labs], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
+    animate([svg, labs, iceCv, fx], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
     // вопрос виден сразу, вместе с компасом: экран входа не пустой
     animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), delay: D(150), ease: 'outCubic' });
     // мороз схватывает стекло от кромки к центру, стрелка вязнет и застывает
@@ -659,10 +693,10 @@
     if (on) {
       if (!kb) { inTop = input.style.top; inH = input.style.height; }
       kb = true; lock.classList.add('is-kb');
-      const pad = 10, qs = 0.84, hq = q.offsetHeight * qs, ww = 72, mh = 26;
+      const pad = 26, qs = 0.84, hq = q.offsetHeight * qs, ww = 72, mh = 26;
       const y0 = top + pad;
       const avail = top + hv - 8 - mh - ww - 12 - 10 - hq - y0;
-      const s = clamp(avail / (2 * R), 0.42, 1);
+      const s = clamp(avail / (2 * R), 0.32, 1);
       const cy2 = y0 + hq + 10 + s * R, wTop = cy2 + s * R + 12;
       const headTop = parseFloat(head.style.top), wordTop = parseFloat(word.style.top), footTop = parseFloat(foot.style.top);
       const o = { duration: D(KB_MS), ease: 'outCubic' };
