@@ -2,33 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="icon" href="data:,"><title>Зимнее письмо</title>
-<style>body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:#f9f5ed;color:#172d40;font:20px/1.5 Georgia,serif;text-align:center}main{padding:1em}svg{width:88px;stroke:#9b2841;stroke-width:1.6;fill:none}progress{width:185px;accent-color:#9b2841;height:6px;display:block;margin:auto}button{font:inherit;color:#91273d;background:none;border:1px solid;border-radius:30px;padding:8px 20px}</style>
+<link rel="stylesheet" href="./styles.css">
 </head><body><main><svg viewBox="0 0 100 74" aria-hidden="true"><rect x="7" y="10" width="86" height="55" rx="4"/><path d="M8 13L50 44 92 13M8 63L39 36M92 63L61 36"/></svg>
 <p id="msg">Открываем письмо…</p><progress></progress><button hidden onclick="location.reload()">Попробовать ещё раз</button></main>
-<script>
-(async()=>{
- const p=document.querySelector('progress'),msg=document.getElementById('msg')
- const token=location.hash.slice(1)
- if(!/^[a-zA-Z0-9_-]{43}$/.test(token)){msg.textContent='Открой письмо по полному QR-коду.';p.hidden=true;p.style.display='none';return}
- try{
- const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
- const r=await fetch('./data.bin',{referrerPolicy:'no-referrer'})
- if(!r.ok)throw Error()
- const reader=r.body.getReader(),chunks=[]
- let total=0;p.max=Number(r.headers.get('content-length'))||12307998
- while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);p.value=total+=value.length}
- const bytes=new Uint8Array(await new Blob(chunks).arrayBuffer())
- const data=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12)))
- const td=new TextDecoder(),end=data.indexOf(10)
- let offset=end+1,page
- const files=Object.create(null)
- for(const [name,type,size] of JSON.parse(td.decode(data.subarray(0,end)))){
-  const content=data.subarray(offset,offset+size);offset+=size
-  if(name==='page')page=td.decode(content)
-  else files[name]=URL.createObjectURL(new Blob([content],{type}))
- }
- for(const [name,blob] of Object.entries(files))page=page.replaceAll(name,blob)
- document.open();window.__files=files;document.write(page);document.close()
- }catch{msg.textContent='Письмо не открылось. Проверь связь и QR-код.';p.style.display='none';document.querySelector('button').hidden=false}
-})()
-</script></body></html>
+<script src="./app.js"></script></body></html>
