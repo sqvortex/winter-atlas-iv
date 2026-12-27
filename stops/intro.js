@@ -15,7 +15,6 @@
   if (TEST || (!document.getElementById('lock') && !FORCE)) return;
 
   const { animate, utils } = anime;
-  const stagger = anime.stagger || utils.stagger;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
   const D = (ms) => (REDUCE ? 0 : ms);
@@ -30,7 +29,8 @@
     title: 'Тебе <em>письмо</em>',
     to: 'Елизавете',
     from: 'Из Минска, в Нижний Новгород',
-    hint: 'Потяни за нитку или коснись конверта',
+    prompt: 'Ниточка запуталась. Помоги ей',
+    hint: 'Потяни за ниточку или коснись конверта',
     hi: 'Привет, котёнок',
     body: 'Между нами тысяча километров и одна тонкая ниточка. Я собрал на ней наши воспоминания за целый год. Давай ещё раз пройдём этот путь вместе.',
     go: 'Развернуть карту',
@@ -54,13 +54,15 @@
       <div class="in-voice"></div>
     </article>
     <svg class="in-front" aria-hidden="true"></svg>
-    <p class="in-hint" aria-hidden="true">${TEXT.hint}</p>
+    <p class="in-prompt">${TEXT.prompt}</p>
+    <p class="in-hint">${TEXT.hint}</p>
     <button class="in-sr" type="button">Открыть письмо</button>
     <button class="in-go" type="button">${TEXT.go}</button>
     <p class="in-coords" aria-hidden="true">53°54′ с. ш. 27°34′ в. д. &nbsp;→&nbsp; 56°19′ с. ш. 44°00′ в. д.</p>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
   const head = $('.in-head'), hint = $('.in-hint'), coords = $('.in-coords'), card = $('.in-card'), go = $('.in-go'), sr = $('.in-sr');
+  const prompt = $('.in-prompt');
   const svgBack = $('.in-back'), svgFront = $('.in-front'), grat = $('.in-grat');
   // карточка ниже кармана не видна: её обрезает рамка, которая едет вместе с конвертом (transform),
   // а не clip-path, меняющийся в каждом кадре (он заставлял заново рисовать карточку с тенями на каждом кадре)
@@ -171,6 +173,8 @@
     cardClip.style.height = `${H * 4}px`;
     envKey = '';
     placeEnv();
+    // Отдельно от шапки, чтобы сохранить положение конверта и путь иглы.
+    prompt.style.top = `${(hb.bottom + E.y - prompt.offsetHeight) / 2}px`;
     hint.style.top = `${Math.min(H - 118, E.y + EH * k + 84)}px`;
     // сетка атласа и рамка
     grat.setAttribute('viewBox', `0 0 ${W} ${H}`); grat.innerHTML = '';
@@ -233,7 +237,7 @@
     };
     const d0 = [-A2, B], dl = Math.hypot(d0[0], d0[1]);
     await th.emerge(C, [d0[0] / dl, d0[1] / dl], { ring: false, dur: 240 });
-    showHint(1400);                                     // подпись появляется, пока бантик ещё вяжется
+    showCoords(1580);
     const loop = [], n = 44;
     for (let i = 1; i <= n; i++) { const q = bow(Math.PI * 2 * (1 - i / n)); loop.push(S(CX + q[0], CY + q[1])); }
     // кончик: вниз, левее вертикали и правее адреса, за нижний край и в бумагу под конвертом
@@ -246,10 +250,11 @@
   const pathLen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
 
   // нить легла: подпись и приглашение
-  let inviteT = 0, hintShown = false;
-  function showHint(delay) {
-    if (hintShown) return; hintShown = true;
-    animate([hint, coords], { opacity: [0, 1], translateY: [8, 0], duration: D(900), delay: stagger(D(180), { start: D(delay) }), ease: 'outCubic' });
+  let inviteT = 0, coordsShown = false, hintEnter, hintPulse;
+  function showCoords(delay) {
+    if (coordsShown) return;
+    coordsShown = true;
+    animate(coords, { opacity: [0, 1], translateY: [8, 0], duration: D(900), delay: D(delay), ease: 'outCubic' });
   }
   function ready() {
     phase = 'idle';
@@ -259,7 +264,8 @@
       steps = L.map((l) => (acc += l));               // вертикальная, горизонтальная, клубок
     }
     if (pendingOpen) { untie(); return; }
-    showHint(0);
+    showCoords(0);
+    hintEnter = animate([prompt, hint], { opacity: [0, 1], duration: D(600), ease: 'outCubic' });
     invite(2600);
   }
   function invite(ms) {
@@ -268,7 +274,7 @@
     inviteT = setTimeout(() => {
       if (phase !== 'idle' || !alive) return;
       if (T() && hole) T().pulse(hole, 0.55);           // кончик зовёт: за него и тянуть
-      animate(hint, { opacity: [1, 0.55, 1], duration: 1300, ease: 'inOutSine' });
+      hintPulse = animate(hint, { opacity: [1, 0.55, 1], duration: 1300, ease: 'inOutSine' });
       invite(3600);
     }, ms);
   }
@@ -282,7 +288,9 @@
   async function untie() {
     if (phase !== 'idle') return;
     phase = 'untie'; clearTimeout(inviteT);
-    animate(hint, { opacity: 0, translateY: 6, duration: D(400) });
+    hintEnter?.pause();
+    hintPulse?.pause();
+    animate([prompt, hint], { opacity: 0, duration: D(400), ease: 'inOutSine' });
     const th = T();
     if (th && steps.length) {
       if (window.StopKit && window.StopKit.haptic) window.StopKit.haptic();
@@ -312,7 +320,6 @@
   async function finishUnwind() {
     if (phase !== 'idle') return;
     phase = 'opening'; clearTimeout(inviteT);
-    animate(hint, { opacity: 0, translateY: 6, duration: D(400) });
     animate(head, { opacity: 0, translateY: -10, duration: D(600), ease: 'inQuad' });
     root.classList.add('is-moving');
     await wait(D(120));
@@ -527,7 +534,7 @@
   const remember = () => { try { localStorage.setItem('liza.intro', '1'); } catch (e) { /* не страшно */ } };
 
   // ---------- старт ----------
-  utils.set([head, hint, coords], { opacity: 0 });
+  utils.set([head, prompt, hint, coords], { opacity: 0 });
   go.hidden = true;
   card.style.opacity = 0;
   layout();
