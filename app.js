@@ -84,24 +84,49 @@
   const route = spline(pts);
 
   // ---------- построение SVG ----------
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  // Общая рамка сохраняет стили #map. География и маршрут движутся
+  // синхронно, но стежки не инвалидируют слой с границами и реками.
+  const frame = document.createElement('div');
+  frame.setAttribute('aria-hidden', 'true');
+  svg.replaceWith(frame);
+  svg.removeAttribute('id');
+  frame.id = 'map';
+  const terrain = el('svg', {}, frame);
+  frame.appendChild(svg);
+  for (const layer of [terrain, svg]) {
+    layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:hidden';
+    layer.setAttribute('preserveAspectRatio', 'none');
+  }
+
+  const terrainDefs = el('defs', {}, terrain);
   const defs = el('defs', {}, svg);
-  const hatch = el('pattern', { id: 'hatch', patternUnits: 'userSpaceOnUse', width: 4, height: 2.2 }, defs);
+  const hatch = el('pattern', { id: 'hatch', patternUnits: 'userSpaceOnUse', width: 4, height: 2.2 }, terrainDefs);
   el('rect', { width: 4, height: 2.2, fill: '#D5E0E3' }, hatch);
   el('line', { x1: 0, y1: 1.1, x2: 4, y2: 1.1, stroke: '#7E97AB', 'stroke-width': .35 }, hatch);
 
-  const g = (cls, parent = svg) => el('g', cls ? { class: cls } : {}, parent);
-  el('rect', { class: 'water', x: -3000, y: -3000, width: M.w + 6000, height: M.h + 6000, fill: 'url(#hatch)' }, svg);
-  M.land.forEach((d) => el('path', { class: 'land', d }, svg));
-  el('path', { class: 'lake', d: M.lakes.join('') }, svg);
-  el('path', { class: 'grat', d: M.grat.join('') }, svg);
-  el('path', { class: 'region', d: M.regions.join('') }, svg);
-  el('path', { class: 'border-halo', d: M.borders.join('') }, svg);
-  el('path', { class: 'border', d: M.borders.join('') }, svg);
+  el('rect', { class: 'water', x: -3000, y: -3000, width: M.w + 6000, height: M.h + 6000, fill: 'url(#hatch)' }, terrain);
+  M.land.forEach((d) => el('path', { class: 'land', d }, terrain));
+  el('path', { class: 'lake', d: M.lakes.join('') }, terrain);
+  // Штриховые линии вне экрана браузер отсекает по границам групп.
+  // Сохраняем полные подконтуры, чтобы не сдвигать начало штрихов.
+  function groupedPaths(cls, paths) {
+    const groups = new Map();
+    for (const d of paths) {
+      const [x, y] = d.slice(1).split(/[ ,]/, 2).map(Number);
+      const key = Math.floor(x / 160) + ':' + Math.floor(y / 160);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(d);
+    }
+    for (const parts of groups.values()) el('path', { class: cls, d: parts.join('') }, terrain);
+  }
+  for (const d of M.grat) el('path', { class: 'grat', d }, terrain);
+  groupedPaths('region', M.regions);
+  el('path', { class: 'border-halo', d: M.borders.join('') }, terrain);
+  groupedPaths('border', M.borders);
   const rw = (r) => (r <= 3 ? 1.9 : r <= 5 ? 1.4 : r <= 7 ? 1.05 : .7);
   const byRank = {};
   M.rivers.forEach((r) => { const k = rw(r.r); (byRank[k] = byRank[k] || []).push(r.d); });
-  Object.keys(byRank).forEach((k) => el('path', { class: 'river', d: byRank[k].join(''), 'stroke-width': k }, svg));
+  Object.keys(byRank).forEach((k) => el('path', { class: 'river', d: byRank[k].join(''), 'stroke-width': k }, terrain));
 
   // маски: проявление нити и пунктира-плана
   const mkMask = (id) => {
@@ -112,7 +137,7 @@
   const planReveal = mkMask('planMask');
   const threadReveal = mkMask('threadMask');
 
-  el('path', { class: 'plan', d: route.d, mask: 'url(#planMask)' }, svg);
+  const plan = el('path', { class: 'plan', d: route.d, mask: 'url(#planMask)' }, svg);
   const threadShadow = el('path', { class: 'thread-shadow', d: route.d, mask: 'url(#threadMask)', transform: 'translate(0.6 0.9)' }, svg);
   const thread = el('path', { class: 'thread', d: route.d, mask: 'url(#threadMask)' }, svg);
 
@@ -201,13 +226,20 @@
     ml.pinX=mk.x;
     return { mk, ml };
   });
+  // Порог пересечения подписей зависит только от масштаба, а не от центра камеры.
+  for (const o of labels) if (o.secondary) {
+    const threshold = ([x, y], w, h) => Math.min(w / Math.abs(x - o.x), h / Math.abs(y - o.y));
+    o.clearScale = Math.max(0,
+      ...Object.values(M.ends).map(p => threshold(p, 114, 58)),
+      ...stopPts.map((p, i) => STOPS[i].skip ? 0 : threshold(p, 78, 32)));
+  }
   // засечки рамки
   const tickLabels = M.ticks.map((t) => {
     const x = t.e === 't' || t.e === 'b' ? t.v : (t.e === 'l' ? px0 : px1);
     const y = t.e === 'l' || t.e === 'r' ? t.v : (t.e === 't' ? py0 : py1);
     const o = addLabel('lb-tick', t.l, x, y, {
       ax: t.e === 'l' ? -100 : t.e === 'r' ? 0 : -50, ay: t.e === 't' ? -100 : t.e === 'b' ? 0 : -50,
-      ox: t.e === 'l' ? -12 : t.e === 'r' ? 12 : 0, oy: t.e === 't' ? -12 : t.e === 'b' ? 12 : 0, max: 'o',
+      ox: t.e === 'l' ? -12 : t.e === 'r' ? 12 : 0, oy: t.e === 't' ? -12 : 0, max: 'o',
     });
     return o;
   });
@@ -231,13 +263,18 @@
     overviewCam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 - (cyScreen - H / 2) / sO, s: sO };
     cardTop = cardEl.offsetTop;
     hudBottom = document.querySelector('.hud').getBoundingClientRect().bottom;
-    labels.forEach((o) => { o.w = 0; o.tf = ''; }); lastS = 0;
+    anchor = null;
+    labels.forEach((o) => { o.w = o.secondary || o.clamp || o.month ? o.n.offsetWidth : 0; o.tf = ''; }); lastS = 0;
     // фокус пути: центр свободной от картуша области
     const card = document.querySelector('.card__inner').getBoundingClientRect();
     if (W >= 760) focus = { x: (W - 428) / 2 - W / 2, y: 0 };
     else focus = { x: 0, y: (70 + (H - card.height - 24)) / 2 - H / 2 };
     // рамка и засечки в единицах карты (постоянные пиксели при обзоре)
     const gap = 5 / sO, tl = 6 / sO;
+    // Отсчитываем просвет от конца засечки, независимо от метрик шрифта Safari.
+    tickLabels.forEach((o, i) => {
+      if (M.ticks[i].e === 'b') o.oy = Math.max(gap, tl) * sO + 11;
+    });
     neatOut.setAttribute('x', px0 - gap); neatOut.setAttribute('y', py0 - gap);
     neatOut.setAttribute('width', px1 - px0 + gap * 2); neatOut.setAttribute('height', py1 - py0 + gap * 2);
     tickEls.forEach(({ t, line }) => {
@@ -252,9 +289,37 @@
     maskCv.width = fogCv.width; maskCv.height = fogCv.height;
   }
 
+  // В пути масштаб постоянный. Запас вокруг экрана нужен только для
+  // панорамирования. При зуме рисуем исходные векторы в точном масштабе.
+  let anchor;
+  function moveTerrain(vw, vh, settle = false) {
+    const pad = cam.s === sT ? Math.min(224, Math.round(W * .52)) : 0;
+    const dx = anchor && (anchor.x - cam.x) * cam.s;
+    const dy = anchor && (anchor.y - cam.y) * cam.s;
+    if (!settle && anchor && anchor.s === cam.s && anchor.pad === pad &&
+        Math.abs(dx) <= pad && Math.abs(dy) <= pad) {
+      terrain.style.transform = `translate3d(${dx - pad}px,${dy - pad}px,0)`;
+      return;
+    }
+    const margin = pad / cam.s;
+    if (anchor?.pad !== pad) {
+      terrain.style.willChange = pad ? 'transform' : 'auto';
+      terrain.style.width = W + pad * 2 + 'px';
+      terrain.style.height = H + pad * 2 + 'px';
+    }
+    anchor = { ...cam, pad };
+    terrain.style.transform = pad ? `translate3d(${-pad}px,${-pad}px,0)` : 'none';
+    terrain.setAttribute('viewBox', `${cam.x - vw/2 - margin} ${cam.y - vh/2 - margin} ${vw + 2*margin} ${vh + 2*margin}`);
+  }
+  function settleTerrain() {
+    // По прибытии убираем дробный сдвиг слоя для резкости мелких деталей.
+    if (!anchor || !anchor.pad) return;
+    moveTerrain(W / cam.s, H / cam.s, true);
+  }
   let lastS = 0;
   function applyCam() {
     const vw = W / cam.s, vh = H / cam.s;
+    moveTerrain(vw, vh);
     mapLight(cam.x-vw/2,cam.y-vh/2,vw,vh,cam.s);
     svg.setAttribute('viewBox', `${cam.x - vw / 2} ${cam.y - vh / 2} ${vw} ${vh}`);
     // толщина нити и стежки в пикселях; пишем в стили только когда масштаб изменился
@@ -279,9 +344,7 @@
       const outPlate = o.plate && cam.s < sO * 1.5 && (o.x < px0 + 40 || o.x > px1 - 40 || o.y < py0 + 20 || o.y > py1 - 20);
       const markerX = o.month ? (o.pinX-cam.x)*cam.s+W/2 : sx;
       const edge = (o.month || o.pin) && (markerX<16 || markerX>W-16);
-      const crowded = mode === 'travel' && o.secondary && sx > -90 && sx < W + 90 &&
-        (Object.values(M.ends).some(([x,y]) => Math.abs(x-o.x)*cam.s < 114 && Math.abs(y-o.y)*cam.s < 58) ||
-         stopPts.some(([x,y],i) => !STOPS[i].skip && Math.abs(x-o.x)*cam.s < 78 && Math.abs(y-o.y)*cam.s < 32));
+      const crowded = mode === 'travel' && o.secondary && sx > -90 && sx < W + 90 && cam.s < o.clearScale;
       // У края карты не оставляем обрывки подписей и не кладём их под кнопки.
       let clipped=false;
       if(mode==='travel' && o.secondary && sx>-120 && sx<W+120 && sy>-30 && sy<H+30){
@@ -372,12 +435,15 @@
     } else needle.classList.add('is-away');
     window.FINALE.open(needleBack);
   }
+  hudBar.style.width = '100%';
+  hudBar.style.transformOrigin = 'left';
   function setLen(len) {
     state.len = len;
     threadReveal.style.strokeDashoffset = TOTAL - len;
     const km = kmAtLen(len);
-    hudKm.textContent = fmt(km);
-    hudBar.style.width = (km / CONFIG.totalKm * 100).toFixed(2) + '%';
+    const value = fmt(km);
+    if (hudKm.textContent !== value) hudKm.textContent = value;
+    hudBar.style.transform = `scaleX(${km / CONFIG.totalKm})`;
     stopMk.forEach((s, i) => s.mk.n.classList.toggle('is-passed', len >= stopLen[i] - 0.5));
   }
 
@@ -427,16 +493,22 @@
 
   function drawFog(time) {
     const cw = fogCv.width, ch = fogCv.height, k = cw / W;
-    // видим ли туман
-    let any = false;
+    // Шум нужен только внутри маски. Оставляем запас у мягких краёв.
+    let left = cw, top = ch, right = 0, bottom = 0;
     for (const b of fogBlobs) {
       const [sx, sy] = toScreen(b.p[0], b.p[1]), r = b.r * cam.s * 1.4;
-      if (sx + r > 0 && sx - r < W && sy + r > 0 && sy - r < H) { any = true; break; }
+      if (sx + r <= 0 || sx - r >= W || sy + r <= 0 || sy - r >= H) continue;
+      left = Math.min(left, Math.floor((sx - r) * k));
+      top = Math.min(top, Math.floor((sy - r) * k));
+      right = Math.max(right, Math.ceil((sx + r) * k));
+      bottom = Math.max(bottom, Math.ceil((sy + r) * k));
     }
     fctx.setTransform(1, 0, 0, 1, 0, 0);
     // тумана не видно: холст чистим один раз, а не в каждом кадре (иначе браузер перерисовывал пустой слой постоянно)
-    if (!any || fog.density <= 0.01) { if (!fogEmpty) { fctx.clearRect(0, 0, cw, ch); fogEmpty = true; } if (bdKey) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, bdCv.width, bdCv.height); bdKey = ''; } return; }
+    if (right <= left || bottom <= top || fog.density <= 0.01) { if (!fogEmpty) { fctx.clearRect(0, 0, cw, ch); fogEmpty = true; } if (bdKey) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, bdCv.width, bdCv.height); bdKey = ''; } return; }
     fctx.clearRect(0, 0, cw, ch); fogEmpty = false;
+    fctx.save();
+    fctx.beginPath(); fctx.rect(left, top, right - left, bottom - top); fctx.clip();
     if (fogDirty) {
       mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, cw, ch);
       for (const b of fogBlobs) {
@@ -461,7 +533,7 @@
     fctx.globalAlpha = fog.density;
     fctx.globalCompositeOperation = 'destination-in';
     fctx.drawImage(maskCv, 0, 0);
-    fctx.globalCompositeOperation = 'source-over'; fctx.globalAlpha = 1;
+    fctx.restore();
     drawBorderOverFog();
   }
   function drawBorderOverFog() {
@@ -563,7 +635,7 @@
     const trip = animate(o, {
       len: to, duration: dur, ease: 'inOutSine',
       onUpdate: () => { setLen(o.len); Object.assign(cam, camAtLen(o.len)); applyCam(); },
-      onComplete: () => { moving = null; pulse(i); },
+      onComplete: () => { moving = null; settleTerrain(); pulse(i); },
     });
     moving = REDUCE ? null : trip;
   }
@@ -583,6 +655,7 @@
       onUpdate: () => { setLen(o.len); Object.assign(cam, camAtLen(o.len)); applyCam(); },
       onComplete: () => {
         moving = null;
+        settleTerrain();
         $('#postmark').innerHTML = Postmark.stamp(12);
         cardMonth.textContent = '1 января 2027'; cardName.textContent = 'Минск'; cardCount.textContent = 'Финал';
         btnPrev.disabled = false; btnNext.disabled = false;
@@ -823,6 +896,7 @@
         kmCount.textContent = fmt(cnt.v);
         scaleFill.setAttribute('width', (cnt.p * 300).toFixed(1));
         planReveal.style.strokeDashoffset = TOTAL * (1 - cnt.p);
+        if (cnt.p === 1) plan.removeAttribute('mask');
       },
     }, 900)
     .add(endMk[CONFIG.from === 'minsk' ? 1 : 0].n, { scale: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, 3300)
@@ -833,6 +907,6 @@
     utils.set(endMk.map(m=>m.n), {scale:1});
     kmCount.textContent = fmt(CONFIG.totalKm);
     scaleFill.setAttribute('width','300');
-    planReveal.style.strokeDashoffset = 0;
+    plan.removeAttribute('mask');
   });
 })();
