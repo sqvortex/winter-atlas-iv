@@ -66,7 +66,7 @@
     if(index<0) return;
     root.dataset.season = index;
     root.dataset.leaf = step;
-    root.classList.toggle('album', !(index === 0 && step===1 || index === 1 && step===0));
+    root.classList.toggle('album', !(index === 1 && step===0));
     const [sky,haze] = tones[index];
     root.style.setProperty('--sky-tint',sky);
     root.style.setProperty('--sun-tint',haze);

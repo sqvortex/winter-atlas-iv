@@ -1,4 +1,4 @@
-/* Остановка 1 — Декабрь 2025: «Можно вернусь?» (19.12, время Лизы UTC+3).
+/* Остановка 1 — Декабрь 2025: «Первая искра» (19.12, время Лизы UTC+3).
    Она сама набирает своё первое сообщение (любые клавиши печатают её слова), отправляет — и в ответ вышивается его огонёк 🔥. */
 (() => {
   'use strict';
@@ -135,7 +135,7 @@
     return {
       theme: 'day',
       enter() {
-        // 07.12: первый экран снова светлый (16:07 — день), клавиатура тёмная; ночь начинается с огонька
+        // Светлый лист сохраняется до сцены полуночи.
         sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0.15, true);
         requestAnimationFrame(() => ghosts(el.querySelector('.dec__erased svg')));
         K.reveal([...top], 150, 220);
@@ -185,7 +185,7 @@
     const defs = svgEl('defs', {}, svg);
     const dots = [];
     for (let i = 0; i < 60; i++) { const r = 80 + rnd() * 110, a = rnd() * Math.PI * 2, m = rnd();
-      dots.push(svgEl('circle', { cx: Math.cos(a) * r * 1.15, cy: Math.sin(a) * r * .8 - 10, r: m > .9 ? 1.6 : m > .6 ? 1 : .6, fill: '#EEF2F1', opacity: 0, 'data-o': m > .6 ? .8 : .45 }, svg)); }
+      dots.push(svgEl('circle', { cx: Math.cos(a) * r * 1.15, cy: Math.sin(a) * r * .8 - 10, r: m > .9 ? 1.6 : m > .6 ? 1 : .6, fill: '#B46A34', opacity: 0, 'data-o': m > .6 ? .48 : .28 }, svg)); }
     // гладь: параллельные косые стежки внутри контура (через clipPath); проявляются за иглой
     const ART = 'translate(0 30) scale(.88)';
     const art = svgEl('g', { transform: ART }, svg);
@@ -311,9 +311,9 @@
     }
 
     return {
-      theme: 'night',
+      theme: 'day',
       enter() {
-        sh.root.classList.add('is-night'); sh.snow.set(0.2, false);
+        sh.snow.set(0.15, true);
         animate(sentEl, { opacity: [0, 1], duration: 300 * D });
         animate(dots, { opacity: (t) => +t.dataset.o, duration: 900 * D, delay: stagger(12 * D, { start: 1200 * D, from: 'random' }) });
         at(flyReaction, 1000);                       // посадка ~1,9 с
@@ -352,7 +352,7 @@
         </svg>
         <div class="ds-slip"><p class="ds-label">Лиза · 10:47</p>Они в избранном<br>:D</div>
       </div>
-      <div class="ds-reflection"><p>А помнишь, как ты сохраняла мои голосовые в избранное?</p>
+      <div class="ds-reflection"><p>Помнишь, ты сохраняла мои голосовые в избранное?</p>
         <p>Кажется, спустя год я сделал то же самое. Только сохранил <em>немного больше.</em></p></div>
     </article></div>`;
     const clip = K.voice({src:'media/dec/saved', dur:8.52, time:'Фрагмент',
