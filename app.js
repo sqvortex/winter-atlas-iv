@@ -13,6 +13,7 @@
   };
   const CITY = { minsk: 'Минск', nn: 'Нижний Новгород' };
   const WHO = { minsk: 'Владислав', nn: 'Лиза' };
+  const FOG = 7, SEPTEMBER = 9;
   const STOPS = [
     { month: 'Декабрь 2025', short: 'декабрь', name: 'Первая искра' },
     { month: 'Январь 2026', short: 'январь', name: 'Метель на остановке' },
@@ -21,10 +22,10 @@
     { month: 'Апрель 2026', short: 'апрель', name: 'А Владик выйдет погулять?' },
     { month: 'Май 2026', short: 'май', name: 'Представляю, что тебя обнимаю' },
     { month: 'Июнь 2026', short: 'июнь', name: 'Дом в Майнкрафте' },
-    // июль — сентябрь: одна глава «Туман» (stops/fog.js); на августе и сентябре нить не останавливается
-    { month: 'Июль — сентябрь 2026', short: 'июль — сентябрь', name: 'Туман', fog: true },
+    // Август нужен для геометрии, расстояний и прежней нумерации месяцев.
+    { month: 'Июль — август 2026', short: 'июль — август', name: 'Туман', fog: true },
     { month: 'Август 2026', short: 'август', name: 'Туман', fog: true, skip: true },
-    { month: 'Сентябрь 2026', short: 'сентябрь', name: 'Туман', fog: true, skip: true },
+    { month: 'Сентябрь 2026', short: 'сентябрь', name: 'Возвращение', fog: true },
     { month: 'Октябрь 2026', short: 'октябрь', name: 'Можно забронировать твоё время?' },
     { month: 'Ноябрь 2026', short: 'ноябрь', name: 'Первая ночь на звонке' },
   ];
@@ -82,6 +83,10 @@
     return { d, segs };
   }
   const route = spline(pts);
+  // Разделяем только рисунок нити. Камера, игла и километры следуют исходному сплайну.
+  const section = (start, end) => 'M' + pts[start].map(v => v.toFixed(1)).join(',') + route.segs.slice(start, end).join('');
+  const stitched = section(0, stopIdx[FOG]) + section(stopIdx[SEPTEMBER]);
+  const silent = section(stopIdx[FOG], stopIdx[SEPTEMBER]);
 
   // ---------- построение SVG ----------
   // Общая рамка сохраняет стили #map. География и маршрут движутся
@@ -138,11 +143,13 @@
   const threadReveal = mkMask('threadMask');
 
   const plan = el('path', { class: 'plan', d: route.d, mask: 'url(#planMask)' }, svg);
-  const threadShadow = el('path', { class: 'thread-shadow', d: route.d, mask: 'url(#threadMask)', transform: 'translate(0.6 0.9)' }, svg);
-  const thread = el('path', { class: 'thread', d: route.d, mask: 'url(#threadMask)' }, svg);
+  threadReveal.style.strokeLinecap = 'butt';
+  const threadShadow = el('path', { class: 'thread-shadow', d: stitched, mask: 'url(#threadMask)', transform: 'translate(0.6 0.9)' }, svg);
+  const thread = el('path', { class: 'thread', d: stitched, mask: 'url(#threadMask)' }, svg);
+  el('path', { class: 'silent-thread', d: silent, mask: 'url(#threadMask)' }, svg);
 
   // Блик на стежках и короткая петля до ушка иглы.
-  const silk = el('path',{d:route.d,mask:'url(#threadMask)',fill:'none',stroke:'#ffd3be','stroke-linecap':'round',opacity:.68},svg);
+  const silk = el('path',{d:stitched,mask:'url(#threadMask)',fill:'none',stroke:'#ffd3be','stroke-linecap':'round',opacity:.68},svg);
   const needle = el('g', { class: 'needle' }, svg);
   const needleIn = el('g', {}, needle);
   el('path',{d:'M0 0Q5 3.4 12 0',fill:'none',stroke:'#9d2340','stroke-width':1.85,'stroke-linecap':'round'},needleIn);
@@ -418,7 +425,7 @@
       ml.n.classList.add('is-stitched');
       ml.n.style.setProperty('--pin-shift',(ml.y<mk.y?-11:11)+'px');
       setTimeout(()=>{
-        if(current===completed && mode==='travel' && !opening && !document.querySelector('.stop')) go(completed+1);
+        if(current===completed && mode==='travel' && !opening && !document.querySelector('.stop')) go(completed+1, completed===FOG);
       }, REDUCE?0:570);
     }
   }
@@ -437,8 +444,19 @@
   }
   hudBar.style.width = '100%';
   hudBar.style.transformOrigin = 'left';
+  let replied = false;
+  function tintNeedle(len) {
+    needle.classList.toggle('is-silent', len >= stopLen[FOG] && (len < stopLen[SEPTEMBER] || (!replied && len === stopLen[SEPTEMBER])));
+  }
+  function onReply() {
+    replied = true;
+    tintNeedle(state.len);
+    stopMk[SEPTEMBER].mk.n.classList.remove('is-fog');
+    knotsEl.children[SEPTEMBER].classList.add('has-reply');
+  }
   function setLen(len) {
     state.len = len;
+    tintNeedle(len);
     threadReveal.style.strokeDashoffset = TOTAL - len;
     const km = kmAtLen(len);
     const value = fmt(km);
@@ -610,7 +628,28 @@
     const ring = stopMk[i].mk.n.querySelector('i');
     animate(ring, { scale: [1, 3.4], opacity: [0.7, 0], duration: 1300, ease: 'outQuart' });
   }
-  function go(i) {
+  // 12 июля → 31 августа уже показаны в «Тумане». Последние 30 дней проходят на карте.
+  const calendar = document.createElement('div');
+  calendar.className = 'silence-calendar';
+  calendar.setAttribute('aria-hidden', 'true');
+  calendar.innerHTML = '<div><span></span> <small></small></div><i></i><time></time>';
+  app.append(calendar);
+  const counter = calendar.querySelector('span'), unit = calendar.querySelector('small'), date = calendar.querySelector('time');
+  function calendarDay(day) {
+    if (counter.textContent === String(day)) return;
+    counter.textContent = day;
+    const last = day % 10;
+    unit.textContent = last === 1 ? 'день' : last >= 2 && last <= 4 ? 'дня' : 'дней';
+    calendar.style.setProperty('--days', day / 80);
+    date.textContent = day === 50 ? '31 августа' : (day - 50) + ' сентября' + (day === 80 ? ' 2026' : '');
+  }
+  let arrivalTimer;
+  function dismissCalendar() {
+    clearTimeout(arrivalTimer);
+    calendar.classList.remove('is-visible','is-arrived');
+    labelsEl.classList.remove('in-silence');
+  }
+  function go(i, continueStory = false) {
     if(opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
     if (cameraFlight && !cameraFlight.completed) cameraFlight.complete();
     if (i >= STOPS.length && window.FINALE) {
@@ -619,9 +658,11 @@
       else openFinale();
       return;
     }
-    // август и сентябрь внутри главы «Туман»: нить идёт сквозь туман без остановки
+    // В обе стороны пропускаем только август.
     while (i >= 0 && i < STOPS.length && STOPS[i].skip) i += i > current ? 1 : -1;
     if (i < 0 || i >= STOPS.length || i === current) return;
+    dismissCalendar();
+    const crossing = current === FOG && i === SEPTEMBER && state.len < stopLen[SEPTEMBER];
     if (moving) moving.pause();
     const from = state.len, to = stopLen[i], dist = Math.abs(to - from);
     current = i;
@@ -629,19 +670,37 @@
     utils.set([cardName, cardMonth, cardCount], { opacity: 1, translateY: 0 });
     MemoryAtlas.season(app,i);
     updateCard(i);
-    const dur = REDUCE ? 0 : Math.min(2100, 650 + dist * 5.2);
+    const dur = REDUCE ? 0 : crossing ? 5400 : Math.min(2100, 650 + dist * 5.2);
+    if (crossing) {
+      calendarDay(50);
+      calendar.classList.add('is-visible');
+      labelsEl.classList.add('in-silence');
+    }
     animate(fog, { density: fogTarget(i), duration: REDUCE ? 0 : 1800, ease: 'inOutSine' });
     const o = { len: from };
     const trip = animate(o, {
       len: to, duration: dur, ease: 'inOutSine',
-      onUpdate: () => { setLen(o.len); Object.assign(cam, camAtLen(o.len)); applyCam(); },
-      onComplete: () => { moving = null; settleTerrain(); pulse(i); },
+      onUpdate: () => {
+        setLen(o.len); Object.assign(cam, camAtLen(o.len)); applyCam();
+        if (crossing) calendarDay(50 + Math.floor(30 * (o.len - from) / dist));
+      },
+      onComplete: () => {
+        moving = null; settleTerrain(); pulse(i);
+        if (!crossing) return;
+        calendarDay(80);
+        calendar.classList.add('is-arrived');
+        arrivalTimer = setTimeout(() => {
+          dismissCalendar();
+          if (continueStory && mode === 'travel' && current === SEPTEMBER && !opening && !document.querySelector('.stop')) btnOpen.click();
+        }, 1550);
+      },
     });
     moving = REDUCE ? null : trip;
   }
 
   // финал: нить дошивается от ноября до Минска (её приезд), дальше — небо со звездой (stops/finale.js)
   function goFinale() {
+    dismissCalendar();
     if (moving) moving.pause();
     const from = state.len, dist = Math.abs(TOTAL - from);
     current = STOPS.length;
@@ -706,6 +765,7 @@
   function backToOverview() {
     if (mode !== 'travel' || opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
     if (moving) moving.complete();
+    dismissCalendar();
     mode = 'overview'; app.classList.add('is-overview'); app.classList.remove('is-travel');
     btnStart.textContent = 'Продолжить путь';
     animate(needle, { opacity: 0, duration: REDUCE?0:300 });
@@ -723,6 +783,7 @@
   btnOpen.addEventListener('click', () => {
     if(opening || mode !== 'travel') return;
     if (moving) { moving.complete(); if (current >= STOPS.length) return; }
+    dismissCalendar();
     if (current >= STOPS.length && window.FINALE) { openFinale(); return; }
     const p = window.STOP_PAGES && window.STOP_PAGES[current];
     if (p && !opening) openStop(current, p);
@@ -755,7 +816,8 @@
     function show(){
       needle.classList.add('is-away');
       opening=false;
-      p.open(needleBack);
+      if (i === SEPTEMBER) p.open(needleBack, onReply);
+      else p.open(needleBack);
     }
     if(REDUCE) {show();return;}
     const [x,y]=mkCenter(i);

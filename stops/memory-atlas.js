@@ -1,4 +1,4 @@
-/* Рисунки на карте. Индексы совпадают с остановками карты, включая две пропущенные точки Тумана. */
+/* Индексы совпадают с картой. Август остаётся изгибом пути без отдельного значка. */
 (() => {
   const motifs = [
     ['Первое сообщение','M4 5h16v11h-8l-5 4v-4H4z M7 9h10M7 12h6'],
@@ -9,7 +9,8 @@
     ['Подарки','M4 11h16v9H4z M3 7h18v4H3zM12 7v13M12 7C1 7 8-3 12 7c4-10 11 0 0 0'],
     ['Наш дом','M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6'],
     ['Цветы в тумане','M12 21V10C9 10 6 7 7 3l3 2 2-3 2 3 3-2q1 7-5 7M12 19q-6 0-8-6 6 0 8 6Zm0-2q6 0 8-6-6 0-8 6Z'],
-    null,null,
+    null,
+    ['30 сентября','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 6v6l4 3'],
     ['Ночь на 15 октября','M14 3a9 9 0 1 0 7 12A9 9 0 0 1 14 3ZM18 4v6m-3-3h6'],
     ['Первый сон на звонке','M5 4h4l1 5-2 2q2 4 6 5l2-2 5 1v4q-1 3-7 1Q4 16 3 7q0-3 2-3ZM17 2v8m-4-4h8']
   ];
@@ -77,8 +78,8 @@
   function season(app,index){
     const key=index<3?0:index<6?1:index<10?2:3;
     app.dataset.mapSeason=palettes[key][0];
-    app.classList.toggle('map-mist',index===7);
-    window.BGM?.season(index);
+    app.classList.toggle('map-mist',index===7 || index===9);
+    window.BGM?.season(index===9 ? 7 : index);
   }
   window.MemoryAtlas={stitch,light,season};
 })();

@@ -147,11 +147,42 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #app.is-overview .mk-stop { pointer-events: none; }
 #app.is-overview .mk-stop::after { width: 6px; height: 6px; border-width: 1.2px; }
 
-/* глава «Туман»: июль — сентябрь одним серым участком, без остановок внутри */
+/* Июль — август и сентябрь соединены серой нитью даже после прочтения. */
 .mk-stop.is-skip, .lb-month.is-skip { display: none !important; }
 .knots li.is-skip { display: none; }
-.knots li.is-fog:not(.is-skip) { max-width: 52px; flex: 2.4; }
+.knots li.is-fog:not(.is-skip) { max-width: 32px; flex: 1.15; }
 .knots li.is-fog:not(.is-skip)::before { background: repeating-linear-gradient(90deg, var(--ink-3) 0 3px, transparent 3px 6px); }
+#knots li.has-reply.is-passed button::after { background:var(--thread); border-color:var(--thread); }
+#knots li.has-reply.is-current button::after { box-shadow:0 0 0 2px var(--snow), 0 0 0 2.7px var(--thread); }
+.mk-stop.is-fog, .knots li.is-fog:not(.has-reply) { --thread:#69757d; }
+#map .silent-thread { fill:none; stroke:#49535b; stroke-width:2; stroke-dasharray:6 3.5; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+#map .needle.is-silent > g > path:first-child,
+#map .needle.is-silent path[stroke="#ac2941"] { stroke:#59636b; }
+#map .needle.is-silent > g > path:nth-child(2) { stroke:#d4d7da; }
+.silence-calendar {
+  position:absolute; top:calc(var(--safe-t) + clamp(12px,5vh,68px)); left:50%; transform:translateX(-50%);
+  width:218px; text-align:center; pointer-events:none; opacity:0; transition:opacity .45s ease;
+  color:#53616c; font:400 clamp(44px,8vh,72px)/1 var(--serif); font-variant-numeric:lining-nums tabular-nums;
+  text-shadow:0 0 6px var(--snow),0 0 12px var(--snow);
+}
+.silence-calendar::before { content:''; position:absolute; inset:-28px -34px; z-index:-1; background:radial-gradient(ellipse closest-side,#f3f2eaf5, #f3f2ead4 56%,transparent); }
+.silence-calendar.is-visible { opacity:1; }
+#labels.in-silence :is(.lb-city,.lb-country,.lb-river,.lb-end) { opacity:0; }
+.silence-calendar small { display:inline-block; width:48px; text-align:left; font:italic 20px/1 var(--serif); }
+.silence-calendar span { display:inline-block; width:1.15em; text-align:right; }
+.silence-calendar i {
+  display:block; margin:9px auto; width:160px; height:7px;
+  background:linear-gradient(90deg,#667580 calc(100% * var(--days)),#bac0c2 0);
+  mask:repeating-linear-gradient(90deg,#000 0 1px,transparent 1px 2px);
+}
+.silence-calendar time { display:block; font:italic 19px/1.2 var(--serif); transition:transform .55s,color .55s; }
+.silence-calendar.is-arrived time { transform:translateY(4px) scale(1.18); color:var(--ink); }
+@media(min-width:760px){.silence-calendar {left:calc(50% - 214px)}}
+@media(max-height:740px){
+  #labels.in-silence .mk-stop:not(.is-current) + .lb-month {opacity:0}
+}
+@media(max-height:680px){.silence-calendar {top:calc(var(--safe-t) + 10px);font-size:38px}.silence-calendar i {margin:5px auto}}
+@media(prefers-reduced-motion:reduce){.silence-calendar,.silence-calendar time {transition:none}}
 
 /* Во время чтения узел пуст. При возврате он заполняется стежками. */
 .mk-stop.is-open::after { background: var(--snow) !important; }

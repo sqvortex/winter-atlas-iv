@@ -35,11 +35,16 @@
       <path d="M28 55V40H39V55M15 32H54" stroke="#4c3933" fill="#694538"/>
       <path d="M21 36H26V43H21ZM42 36H48V43H42Z" fill="#fff1b3"/>
       <path d="M28 68V61H32V55H39V61H46V68Z" fill="#f8dfae"/>`],
-    fog: ['#657c8a','#c9aa89','VII – IX',`
+    fog: ['#657c8a','#c9aa89','VII – VIII',`
       <circle cx="45" cy="21" r="10" fill="#f1dfbf"/>
       <path d="M0 43Q14 28 32 36T68 31V68H0Z" fill="#98aab1"/>
       <path d="M0 21H27M15 26H47M25 42H64M0 49H50M29 56H66M8 61H27" stroke="#e8ece8" stroke-linecap="round" stroke-width="2"/>
-      <path d="M0 39Q15 45 29 40T68 35" stroke="#9e3848" stroke-dasharray="4 3" fill="none" stroke-width="1.6"/>`],
+      <path d="M0 39Q15 45 29 40T68 35" stroke="#525c66" stroke-dasharray="4 3" fill="none" stroke-width="1.6"/>`],
+    sep: ['#394e63','#bf996c','IX',`
+      <circle cx="34" cy="34" r="24" fill="#e1e6e5" stroke="#d3b88b" stroke-width="2"/>
+      <circle cx="34" cy="34" r="20" fill="none" stroke="#677784" stroke-width="3" stroke-dasharray="1 9.472"/>
+      <path d="M34 19V34L41 22" fill="none" stroke="#394e63" stroke-width="2"/>
+      <circle cx="34" cy="34" r="2" fill="#bf996c"/>`],
     oct: ['#844137','#d99957','X',`
       <path d="M13 18H55V56H13Z" fill="#f9eacf"/><path d="M13 16H55V25H13Z" fill="#cf7556"/>
       <path d="M22 11V19M46 11V19" stroke="#f7ce97" stroke-width="3" stroke-linecap="round"/>
@@ -54,7 +59,7 @@
       <path d="M34 4L38 27L51 17L41 30L64 34L41 38L51 51L38 41L34 64L30 41L17 51L27 38L4 34L27 30L17 17L30 27Z" fill="#ffda98"/>
       <path d="M34 4V64L30 41L34 34L4 34L27 30L34 34L38 27Z" fill="#e58562"/><circle cx="34" cy="34" r="3" fill="#fffbef"/>`]
   };
-  const names = ['dec','jan','feb','mar','apr','may','jun','fog','fog','fog','oct','nov','end'];
+  const names = ['dec','jan','feb','mar','apr','may','jun','fog','fog','sep','oct','nov','end'];
   const holes = Array.from({length:14},(_,i)=>`M${i*6} 0a3 3 0 0 0 6 0`).join('');
   const side = Array.from({length:17},(_,i)=>`M0 ${i*6}a3 3 0 0 1 0 6`).join('');
   function stamp(i) {

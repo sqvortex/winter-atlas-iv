@@ -1,5 +1,4 @@
-/* Глава «Туман»: июль — август — сентябрь одним листом, без выхода на карту (время Лизы UTC+3).
-   Один живой туман на всю главу: наползает в июле, стоит в августе (букет 7 августа), в сентябре Лиза протирает его пальцем. */
+/* Общая пелена двух остановок: июль — август и 30 сентября (время Лизы UTC+3). */
 (() => {
   'use strict';
   const { animate, utils, createTimeline } = anime;
@@ -61,7 +60,7 @@
   }
 
   // 07.12: два экрана — туман (июль, август, счёт дней) и, на следующей точке, сентябрь: «привет» под туманом
-  const chapter = (part) => (el, sh) => {
+  const chapter = (part, onReply) => (el, sh) => {
     el.innerHTML = `
       <div class="fc-night" aria-hidden="true"></div>
       <div class="scene__pad fc-july"><div class="quote"><p class="datesep" style="margin-top:0">9 июля</p><div class="thread"></div></div></div>
@@ -128,7 +127,7 @@
         sepPad.style.overflowY = 'auto';
         sh.showNext('К октябрю');
       };
-      if (K.REDUCE) { sequence.forEach(show); read(); return; }
+      if (K.REDUCE) { sequence.forEach(show); onReply?.(); read(); return; }
       show(days);
       later(() => {
         arc.style.strokeDasharray = '1 1';
@@ -145,7 +144,7 @@
             if (!alive) return;
             show(seconds);
             later(() => show(conversation[0]), 660);
-            later(() => show(conversation[1]), 1320);
+            later(() => { show(conversation[1]); onReply?.(); }, 1320);
             // Оставляем пару на экране. Остальная переписка читается ниже.
             later(() => {
               sep.slice(2).forEach(m => show(m.el));
@@ -159,7 +158,7 @@
     utils.set(julSeq, { opacity: 0 }); utils.set([after, walk, sepPad, hint, bq, night], { opacity: 0 });
 
 
-    if (part === 'sep') { julyPad.remove(); after.remove(); walk.remove(); sh.step(2); } else { sepPad.remove(); hint.remove(); }
+    if (part === 'sep') { julyPad.remove(); after.remove(); walk.remove(); } else { sepPad.remove(); hint.remove(); }
     let fog, alive = true;
     // При уменьшении движения оставляем время на чтение и фотографию.
     let fast = false, readingNote = false;
@@ -190,7 +189,7 @@
     // ---------- август: дни идут сами, 7 августа проступает букет ----------
     const start = new Date(2026, 6, 12);
     const fmt = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-    const STOPS = [9, 18, 26, 40, 55, 70, 80];
+    const STOPS = [9, 18, 26, 40, 50]; // 31 августа. Дальше отсчёт продолжает карта.
     let k = 0, day = 0;
     const setDay = (v) => { day = v; n.textContent = v;
       const n10=v%10, n100=v%100;
@@ -211,7 +210,6 @@
     function step() {
       if (k >= STOPS.length || !alive) return;
       const to = STOPS[k++], o = { d: day };
-      if (to >= 55) sh.step(2);   // счёт перешёл в сентябрь
       animate(o, { d: to, duration: K.REDUCE ? 0 : fast ? 290 : 400 + (to - day) * 160, ease: 'inOutSine', onUpdate: () => alive && setDay(Math.round(o.d)), onComplete: () => alive && arrived(to) });
     }
     function arrived(to) {
@@ -232,7 +230,7 @@
         later(drift,fast?4200:9000);
         return;
       }
-      if (to === 80) { noteBtn.hidden=false;noteBtn.textContent='Записка от 7 августа';walk.querySelector('.fog-speed')?.remove(); later(() => { sh.showNext('К сентябрю'); }, 900); return; }
+      if (k === STOPS.length) { noteBtn.hidden=false;noteBtn.textContent='Записка от 7 августа';walk.querySelector('.fog-speed')?.remove(); later(() => { sh.showNext('К сентябрю'); }, 900); return; }
       later(step, fast ? 120 : 700);
     }
 
@@ -321,7 +319,7 @@
       enter() {
         sh.snow.set(0, true);
         if (part === 'sep') {
-          sh.step(2); sh.root.classList.add('is-fog');
+          sh.root.classList.add('is-fog');
           fog = Fog(el); fog.st.d = 1; fog.st.edge = 1;
           later(september, 700);
         } else {
@@ -334,7 +332,11 @@
   };
 
   window.STOP_PAGES[7] = { open(onClose) {
-    const sh = K.Shell({ title: 'Июль — сентябрь 2026', steps: 3, onClose });
-    K.run(sh, [chapter('walk'), chapter('sep')]);
+    const sh = K.Shell({ title: 'Июль — август 2026', steps: 2, onClose });
+    K.run(sh, [chapter('walk')]);
+  } };
+  window.STOP_PAGES[9] = { open(onClose, onReply) {
+    const sh = K.Shell({ title: 'Сентябрь 2026', steps: 1, onClose });
+    K.run(sh, [chapter('sep', onReply)]);
   } };
 })();

@@ -62,7 +62,10 @@
     </svg>`;
   }
   window.seasonPage = (root, el, step) => {
-    const index = names.indexOf(root.getAttribute('aria-label').split(' ')[0]);
+    const month = root.getAttribute('aria-label').split(' ')[0];
+    // У сентябрьской сцены остались палитра и звуковой акцент третьего листа «Тумана».
+    const index = names.indexOf(month === 'Сентябрь' ? 'Июль' : month);
+    if (month === 'Сентябрь') step = 2;
     if(index<0) return;
     root.dataset.season = index;
     root.dataset.leaf = step;
