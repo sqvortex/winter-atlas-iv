@@ -424,7 +424,7 @@
       MemoryAtlas.stitch(completed,mk.n,knotsEl.children[completed].querySelector('button'));
       ml.n.classList.add('is-stitched');
       ml.n.style.setProperty('--pin-shift',(ml.y<mk.y?-11:11)+'px');
-      setTimeout(()=>{
+      departureTimer = setTimeout(()=>{
         if(current===completed && mode==='travel' && !opening && !document.querySelector('.stop')) go(completed+1, completed===FOG);
       }, REDUCE?0:570);
     }
@@ -643,7 +643,7 @@
     calendar.style.setProperty('--days', day / 80);
     date.textContent = day === 50 ? '31 августа' : (day - 50) + ' сентября' + (day === 80 ? ' 2026' : '');
   }
-  let arrivalTimer;
+  let arrivalTimer, departureTimer;
   function dismissCalendar() {
     clearTimeout(arrivalTimer);
     calendar.classList.remove('is-visible','is-arrived');
@@ -661,6 +661,7 @@
     // В обе стороны пропускаем только август.
     while (i >= 0 && i < STOPS.length && STOPS[i].skip) i += i > current ? 1 : -1;
     if (i < 0 || i >= STOPS.length || i === current) return;
+    clearTimeout(departureTimer);
     dismissCalendar();
     const crossing = current === FOG && i === SEPTEMBER && state.len < stopLen[SEPTEMBER];
     if (moving) moving.pause();
@@ -686,7 +687,7 @@
       },
       onComplete: () => {
         moving = null; settleTerrain(); pulse(i);
-        if (!crossing) return;
+        if (!crossing || opening) return;
         calendarDay(80);
         calendar.classList.add('is-arrived');
         arrivalTimer = setTimeout(() => {
@@ -700,6 +701,7 @@
 
   // финал: нить дошивается от ноября до Минска (её приезд), дальше — небо со звездой (stops/finale.js)
   function goFinale() {
+    clearTimeout(departureTimer);
     dismissCalendar();
     if (moving) moving.pause();
     const from = state.len, dist = Math.abs(TOTAL - from);
@@ -764,6 +766,7 @@
   }
   function backToOverview() {
     if (mode !== 'travel' || opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
+    clearTimeout(departureTimer);
     if (moving) moving.complete();
     dismissCalendar();
     mode = 'overview'; app.classList.add('is-overview'); app.classList.remove('is-travel');
@@ -782,11 +785,13 @@
   btnStart.addEventListener('click', begin);
   btnOpen.addEventListener('click', () => {
     if(opening || mode !== 'travel') return;
-    if (moving) { moving.complete(); if (current >= STOPS.length) return; }
-    dismissCalendar();
-    if (current >= STOPS.length && window.FINALE) { openFinale(); return; }
+    if (current >= STOPS.length && window.FINALE) {
+      if (moving) moving.complete();
+      else openFinale();
+      return;
+    }
     const p = window.STOP_PAGES && window.STOP_PAGES[current];
-    if (p && !opening) openStop(current, p);
+    if (p) openStop(current, p);
   });
 
   // Марка вырастает из прокола. Центр раскрытия и возврата — один и тот же узел.
@@ -805,7 +810,12 @@
     return motion;
   }
   function openStop(i,p) {
+    if (opening) return;
+    // complete() синхронно вызывает обработчик прибытия. Блокируем открытие до возврата на карту.
     opening=true;
+    clearTimeout(departureTimer);
+    moving?.complete();
+    dismissCalendar();
     swipe=null;
     app.inert=true;
     animate(cardEl,{opacity:0,translateY:16,duration:REDUCE?0:240,ease:'inQuad'});
@@ -815,9 +825,12 @@
     tiltNeedle(true);
     function show(){
       needle.classList.add('is-away');
-      opening=false;
-      if (i === SEPTEMBER) p.open(needleBack, onReply);
-      else p.open(needleBack);
+      const onClose = done => {
+        opening=false;
+        needleBack(done);
+      };
+      if (i === SEPTEMBER) p.open(onClose, onReply);
+      else p.open(onClose);
     }
     if(REDUCE) {show();return;}
     const [x,y]=mkCenter(i);

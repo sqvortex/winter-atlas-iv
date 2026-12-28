@@ -164,7 +164,7 @@
         hand.setAttribute('transform','rotate(144)');
         show(clock);
         const sweep = {t:0};
-        animate(sweep, {t:1, delay:250, duration:1500, ease:'inOutSine',
+        replySweep = animate(sweep, {t:1, delay:250, duration:1500, ease:'inOutSine',
           onUpdate: () => {
             hand.setAttribute('transform', 'rotate(' + (144 + 84*sweep.t) + ')');
             arc.style.strokeDashoffset = 1 - sweep.t;
@@ -189,7 +189,7 @@
 
 
     if (part === 'sep') { julyPad.remove(); after.remove(); walk.remove(); } else { sepPad.remove(); hint.remove(); }
-    let fog, alive = true;
+    let fog, fogFade, replySweep, alive = true;
     // При уменьшении движения оставляем время на чтение и фотографию.
     let fast = false, readingNote = false;
     const noteBtn=document.createElement('button');
@@ -201,8 +201,14 @@
       Moments.album(el,pictures,pictures[1],()=>{readingNote=false;});
     };
     walk.append(noteBtn);
-    const later = (fn, ms) => setTimeout(() => alive && fn(),
-      part === 'walk' ? ms : K.REDUCE ? 0 : ms);
+    const timers = new Set();
+    const later = (fn, ms) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (alive) fn();
+      }, part === 'walk' ? ms : K.REDUCE ? 0 : ms);
+      timers.add(timer);
+    };
 
     // ---------- июль: проявляются и тают, туман наползает ----------
     function july() {
@@ -300,12 +306,14 @@
     }
     function stopDemo() { demoOn = false; clearTimeout(demoT); if (finger) { animate(finger, { opacity: 0, duration: 200 }); } }
     // подсказка мягко дышит, если Лиза 8 секунд не трогает туман; сам туман без касания не уходит
-    let cleared = false;
+    let cleared = false, wipe;
     function armWipe() {
       const cv = fog.cv; cv.classList.add('is-wipe');
       const clear = hint.querySelector('button');
       clear.disabled = false;
-      clear.addEventListener('click', () => check(true), { once:true });
+      wipe = new AbortController();
+      const { signal } = wipe;
+      clear.addEventListener('click', () => check(true), { signal });
       let down = false, last = null, cnt = 0;
       const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
       const rub = (x, y) => {
@@ -327,20 +335,21 @@
         stopDemo();
         hint.classList.add('is-rubbing');
         const p = pos(e); ripple(p.x, p.y); rub(p.x, p.y); 
-      });
-      cv.addEventListener('pointermove', (e) => { if (down && !cleared) { const p = pos(e); rub(p.x, p.y); } });
+      }, { signal });
+      cv.addEventListener('pointermove', (e) => { if (down && !cleared) { const p = pos(e); rub(p.x, p.y); } }, { signal });
       const up = (e) => { if (!e.isPrimary || !down) return; down = false; last = null; check(); if (!cleared) hint.classList.remove('is-rubbing'); };
-      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture',up);
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(event, up, { signal });
     }
     function check(byButton = false) {
       if (!alive || cleared || (!byButton && fog.cleared() < 0.4)) return;
+      wipe.abort();
       stopDemo();
       hint.hidden = true;
       if (byButton) sh.root.focus({preventScroll:true});
       window.BGM?.cue(sh.root,.87,4400);
       cleared = true; sh.root.classList.remove('fc-fogtop');
       utils.set(hint, { opacity: 0 });
-      animate(fog.cv, { opacity: 0, duration: K.REDUCE ? 0 : 1800, ease: 'inOutSine',
+      fogFade = animate(fog.cv, { opacity: 0, duration: K.REDUCE ? 0 : 1800, ease: 'inOutSine',
         onComplete: () => { fog.stop(); fog.cv.remove(); fourteen(); }
       });
     }
@@ -357,7 +366,18 @@
           july();
         }
       },
-      leave() { alive = false; epilogueObserver?.disconnect(); stopDemo(); fog && fog.stop(); },
+      leave() {
+        alive = false;
+        timers.forEach(timer => clearTimeout(timer));
+        timers.clear();
+        wipe?.abort();
+        sepPad.removeEventListener('scroll', placeOctoberButton);
+        epilogueObserver?.disconnect();
+        stopDemo();
+        fogFade?.pause();
+        replySweep?.pause();
+        fog?.stop();
+      },
     };
   };
 
