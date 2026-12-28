@@ -158,3 +158,11 @@
  .dec-save .ds-slip{padding-block:7px 4px}
  .ds-answer{min-height:70px}
 }
+
+/* Первый стежок: собственная бумага, прежние кнопки закрытия и музыки. */
+.first-stitch-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent}
+.stop.first-stitch-active .stop__snow,.stop.first-stitch-active .stop__grain,
+.stop.first-stitch-active .stop__steps,.stop.first-stitch-active .stop__title{visibility:hidden}
+.stop.first-stitch-active .stop__top{pointer-events:none}
+.stop.first-stitch-active .stop__close{pointer-events:auto}
+.stop.first-stitch-active.first-stitch-map{background:transparent!important}

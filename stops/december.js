@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const { animate, utils, stagger, spring: springEase } = anime;
-  const K = window.StopKit, { T } = K;
+  const K = window.StopKit;
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (t, a, p) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); p && p.appendChild(n); return n; };
   const MSG = 'Доброго вечера. Прости я психанула, если еще не снял - можно вернусь?';
@@ -406,190 +406,43 @@
     };
   }
 
-  // сцена 4: ночь 31.12 — нить входит слева, подшивает её «Мне не с кем праздновать», его ответ и в полночь завязывается узелком
-  function night(el, sh) {
-    el.innerHTML = `<div class="dec3">
-      <p class="dec__date">31 декабря 2025</p>
-      <p class="dec3__clock"><span class="dec3__h">23</span><i>:</i><span class="dec3__m">35</span></p>
-      <div class="dec3__msgs"></div>
-      <div class="dec3__cap"><p>Если бы можно было в ту минуту</p><p>просто сесть рядом с тобой.</p></div></div>
-      <svg class="dec3__svg" aria-hidden="true"></svg>`;
-    const her = T('her', '23:35', 'Мне не с кем праздновать'), his = T('his', '23:55', 'Тож грустно');
-    const box = el.querySelector('.dec3__msgs'); box.appendChild(her.el); box.appendChild(his.el);
-    const hEl = el.querySelector('.dec3__h'), mEl = el.querySelector('.dec3__m'), svg = el.querySelector('.dec3__svg');
-    const cap = [...el.querySelectorAll('.dec3__cap p')], head = el.querySelectorAll('.dec__date, .dec3__clock');
-    utils.set([...cap, ...head], { opacity: 0 });
-    const timers = [], at = (fn, ms) => timers.push(setTimeout(fn, K.REDUCE ? 0 : ms));
-    const clock = { t: 23 * 60 + 35 };
-    const show = () => { const t = Math.round(clock.t) % (24 * 60); hEl.textContent = String(Math.floor(t / 60)).padStart(2, '0'); mEl.textContent = String(t % 60).padStart(2, '0'); };
-    const tick = (to, ms) => animate(clock, { t: to, duration: K.REDUCE ? 0 : ms, ease: 'inOutSine', onUpdate: show, onComplete: show });
-    // раскладка от высоты, на которой нить вошла: её сообщение стоит прямо на нити, его — ниже
-    const textBox = (n) => { const rg = document.createRange(); rg.selectNodeContents(n.querySelector('.msg__text')); const b = rg.getBoundingClientRect(), er = el.getBoundingClientRect(); return { l: b.left - er.left, r: b.right - er.left, b: b.bottom - er.top, t: b.top - er.top }; };
-    function layout() {
-      const er = el.getBoundingClientRect(), W = er.width, H = er.height;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      const clockB = el.querySelector('.dec3__clock').getBoundingClientRect().bottom - er.top;
-      const capT = el.querySelector('.dec3__cap').getBoundingClientRect().top - er.top;
-      const hh = her.el.offsetHeight, sh2 = his.el.offsetHeight;
-      let y0 = threadY || H * .55;
-      y0 = Math.max(clockB + hh + 30, Math.min(y0, capT - sh2 - 110));
-      const mT = box.getBoundingClientRect().top - er.top;
-      const art = box.querySelector('.season-art');
-      if(art) {
-        const room = y0 - hh - 4 - mT;
-        const height = Math.min(room - 20,box.clientWidth*110/380);
-        art.style.cssText = 'position:absolute;left:0;pointer-events:none;top:'+Math.round((room-height)/2)+'px;height:'+Math.max(height,0)+'px;display:'+(height>48?'block':'none');
-      }
-      her.el.style.top = (y0 - hh - 4 - mT) + 'px';
-      his.el.style.top = (y0 + 58 - mT) + 'px';
-      const a = textBox(her.el), b = textBox(his.el);
-      const ya = y0 + 2, yb = b.b + 6;
-      const g = { W, E: [-8, Math.min(threadY || y0, y0 + 14) + 4], A1: [a.l - 8, ya], B1: [a.r + 7, ya], A2: [b.r + 8, yb], B2: [b.l - 6, yb] };
-      g.N0 = [-46, g.E[1] - 26]; g.C1 = [g.A1[0] * .5, Math.min(g.E[1], ya) - 46];
-      g.C2 = [Math.min(W - 12, Math.max(a.r, b.r) + 46), (ya + yb) / 2 + 14];
-      const L1 = Math.hypot(g.A1[0] - g.E[0], g.A1[1] - g.E[1]), L2 = Math.hypot(g.A2[0] - g.B1[0], g.A2[1] - g.B1[1]);
-      g.full1 = Math.min(L1 * .08, 18); g.full2 = Math.min(L2 * .12, 54);
-      g.taut1 = L1 * .02; g.taut2 = L2 * .02;
-      // узелок: игла делает петлю у начала его слов и затягивает её; хвостик свисает
-      g.K = [g.B2[0], yb]; g.KC = [g.K[0] - 4, yb - 7]; g.T = [g.K[0] - 3, yb + 24];
-      return g;
-    }
-    // ряд стежков под строкой: ~2/3 шага видно, остальное нить идёт с изнанки
-    const stitchesOf = (x0, x1, y) => { const out = [], dir = Math.sign(x1 - x0), len = Math.abs(x1 - x0), n = Math.max(3, Math.round(len / 23)), step = len / n;
-      for (let i = 0; i < n; i++) { const s = x0 + dir * i * step; out.push({ s, e: s + dir * step * .66, y }); } return out; };
-
-    // всё движение задаёт anime.js, а один покадровый рендер собирает из этого состояния форму нити
-    const st = { n1: 0, sag1: 0, k1: 0, n2: 0, sag2: 0, k2: 0, lp: 0, tight: 0, out: 0, sw1: 0, sw2: 0, sw3: 0 };
-    let G = null, raf = 0, ropes = null, ndl = null, knot = null, sts1 = [], sts2 = [], loopPts = [];
-    const spring = (o) => (K.REDUCE ? { duration: 0 } : { ease: springEase(o) });
-    function build() {
-      G = layout();
-      const back = svgEl('g', {}, svg), mid = svgEl('g', {}, svg);
-      ropes = { s1: rope(back), s2: rope(back), tail: rope(mid) };
-      sts1 = stitchesOf(G.A1[0], G.B1[0], G.A1[1]).map((t) => Object.assign(t, { r: rope(mid, 'dec-rope--st') }));
-      sts2 = stitchesOf(G.A2[0], G.B2[0], G.A2[1]).map((t) => Object.assign(t, { r: rope(mid, 'dec-rope--st') }));
-      knot = svgEl('circle', { class: 'dec3__knot', cx: G.K[0], cy: G.K[1], r: 0 }, mid);
-      ndl = needle(svg);
-      // петля: 1.15 оборота вокруг KC, затем к концу хвостика
-      const r = Math.hypot(G.K[0] - G.KC[0], G.K[1] - G.KC[1]), a0 = Math.atan2(G.K[1] - G.KC[1], G.K[0] - G.KC[0]);
-      loopPts = [];
-      for (let i = 0; i <= 44; i++) { const a = a0 - (i / 44) * Math.PI * 2.3; loopPts.push({ a, r }); }
-    }
-    function loopShape(tight) {
-      // петля стягивается к узлу: радиус уходит в ноль, центр съезжает к узелку
-      const c = [G.KC[0] + (G.K[0] - G.KC[0]) * tight, G.KC[1] + (G.K[1] - G.KC[1]) * tight];
-      return loopPts.map((p) => [c[0] + Math.cos(p.a) * p.r * (1 - tight), c[1] + Math.sin(p.a) * p.r * (1 - tight)]);
-    }
-    function stitchRow(sts, k, y, x0, x1) {
-      if (sts.lastK === k) return sts.lastTip;
-      sts.lastK = k;
-      const x = x0 + (x1 - x0) * k, dir = Math.sign(x1 - x0);
-      let gap = false;
-      sts.forEach((t) => {
-        const past = dir > 0 ? x - t.s : t.s - x;
-        if (past <= 0) { t.r.set(''); return; }
-        const e = dir > 0 ? Math.min(x, t.e) : Math.max(x, t.e);
-        if ((dir > 0 && x > t.e) || (dir < 0 && x < t.e)) { if ((dir > 0 ? x - t.e : t.e - x) < Math.abs(t.e - t.s) * .56) gap = true; }
-        t.r.set(`M${f1(t.s)} ${f1(y)} Q${f1((t.s + e) / 2)} ${f1(y - 2.2)} ${f1(e)} ${f1(y)}`);
-      });
-      sts.lastTip = { x, gap };
-      return sts.lastTip;
-    }
-    function render(now) {
-      const t = now / 1000, g = G;
-      const w1 = Math.sin(t * 1.9) * 2.2 * st.sw1, w2 = Math.sin(t * 1.5 + 1.3) * 2.6 * st.sw2, w3 = Math.sin(t * 2.4 + .4) * 1.8 * st.sw3;
-      let nx = null, ny = 0, na = 0, ns = 1, no = 1;
-      // 1) нить входит слева и тянется за иглой к её словам
-      if (st.n1 > 0) {
-        const tip = st.n1 >= 1 ? g.A1 : qPt(g.N0, g.C1, g.A1, st.n1);
-        ropes.s1.set(hang(g.E[0], g.E[1], tip[0], tip[1], st.sag1 + Math.sin(t * 1.3) * 1.2 * st.sw1, w1));
-        if (st.n1 < 1) { const p2 = qPt(g.N0, g.C1, g.A1, Math.min(1, st.n1 + .02)); nx = tip[0]; ny = tip[1]; na = angOf(tip[0], tip[1], p2[0], p2[1]); }
-      }
-      // 2) стежки под её строкой
-      if (st.n1 >= 1 && st.k1 > 0 && st.n2 === 0) { const r = stitchRow(sts1, st.k1, g.A1[1], g.A1[0], g.B1[0]); nx = r.x; ny = g.A1[1]; na = r.gap ? 26 : -5; no = r.gap ? .55 : 1; ns = r.gap ? .9 : 1; }
-      else if (st.k1 > 0) stitchRow(sts1, st.k1, g.A1[1], g.A1[0], g.B1[0]);
-      // 3) от конца её слов нить провисает к его словам
-      if (st.n2 > 0) {
-        const tip = st.n2 >= 1 ? g.A2 : qPt(g.B1, g.C2, g.A2, st.n2);
-        ropes.s2.set(hang(g.B1[0], g.B1[1], tip[0], tip[1], st.sag2 + Math.sin(t * 1.1 + .7) * 1.5 * st.sw2, w2));
-        if (st.n2 < 1) { const p2 = qPt(g.B1, g.C2, g.A2, Math.min(1, st.n2 + .02)); nx = tip[0]; ny = tip[1]; na = angOf(tip[0], tip[1], p2[0], p2[1]); }
-      }
-      // 4) стежки под его строкой (справа налево)
-      if (st.n2 >= 1 && st.k2 > 0 && st.lp === 0) { const r = stitchRow(sts2, st.k2, g.A2[1], g.A2[0], g.B2[0]); nx = r.x; ny = g.A2[1]; na = r.gap ? 154 : 185; no = r.gap ? .55 : 1; ns = r.gap ? .9 : 1; }
-      else if (st.k2 > 0) stitchRow(sts2, st.k2, g.A2[1], g.A2[0], g.B2[0]);
-      // 5) полночь: петля, узелок и свисающий хвостик
-      if (st.lp > 0) {
-        const lp = loopShape(st.tight), n = Math.max(2, Math.round(lp.length * Math.min(1, st.lp / .7)));
-        const pts = lp.slice(0, n);
-        if (st.lp > .7) {
-          const u = (st.lp - .7) / .3, end = lp[lp.length - 1];
-          const sag = 5 + Math.sin(t * 1.7) * 1.4 * st.sw3;
-          for (let i = 1; i <= 12; i++) { const v = (i / 12) * u; pts.push([end[0] + (g.T[0] + w3 - end[0]) * v, end[1] + (g.T[1] - end[1]) * v + Math.sin(Math.PI * v) * sag * u]); }
-        }
-        ropes.tail.set(poly(pts));
-        if (st.out < 1) {
-          const tip = pts[pts.length - 1], pr = pts[Math.max(0, pts.length - 3)];
-          nx = tip[0] + (-26) * st.out; ny = tip[1] + 34 * st.out; na = angOf(pr[0], pr[1], tip[0], tip[1]); no = 1 - st.out;
-        }
-        knot.setAttribute('r', (3.4 * st.tight).toFixed(2));
-      }
-      if (nx === null) utils.set(ndl.g, { opacity: 0 });
-      else { ndl.at(nx, ny, na, ns); utils.set(ndl.g, { opacity: no }); }
-    }
-    const loopFn = (now) => { render(now); raf = requestAnimationFrame(loopFn); };
+  // Утверждённый прототип «Первый стежок». Карта остаётся в основном документе.
+  function firstStitch(el, sh) {
+    const frame = document.createElement('iframe');
+    frame.className = 'first-stitch-frame';
+    frame.title = 'Первый стежок';
+    frame.setAttribute('scrolling','no');
+    el.appendChild(frame);
+    const origin = location.origin === 'null' ? '*' : location.origin;
+    let active = false;
+    const receive = (e) => {
+      if (!active || sh.closed || e.source !== frame.contentWindow ||
+          (origin !== '*' && e.origin !== origin) || e.data?.channel !== 'first-stitch') return;
+      if (e.data.type === 'slide') sh.root.classList.add('first-stitch-map');
+      if (e.data.type === 'done') sh.advance();
+    };
     return {
-      theme: 'night',
+      theme: 'day',
       enter() {
-        window.THREAD && THREAD.yieldScene();   // своя нить сцены: общая игла уходит под бумагу
-        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.45, false);
-        K.reveal([...head], 100, 200);
-        requestAnimationFrame(() => {
-          build();
-          raf = requestAnimationFrame(loopFn);
-          const D = K.REDUCE ? 0 : 1, g = G;
-          // 1) игла тянет нить слева к её сообщению; нить натянута, а как игла воткнулась — оседает и качается
-          st.sag1 = g.taut1;
-          animate(st, { n1: [0, 1], duration: 1500 * D, delay: 300 * D, ease: 'inOutSine' });
-          K.reveal([her.el], 1300, 0);
-          at(() => {
-            animate(st, { sag1: g.full1, ...spring({ mass: 1, stiffness: 90, damping: 5 }) });
-            animate(st, { sw1: 1, duration: 1800 * D, ease: 'inQuad' });
-          }, 1800);
-          const d1 = Math.max(800, Math.abs(g.B1[0] - g.A1[0]) * 6.5);
-          at(() => { animate(st, { k1: [0, 1], duration: d1 * D, ease: 'linear' }); }, 1850);
-          at(() => { tick(23 * 60 + 55, 1600); }, 2300);
-          // 2) от конца её слов игла уводит нить вниз, к его ответу
-          const t2 = 1850 + d1 + 150;
-          st.sag2 = g.taut2;
-          at(() => { animate(st, { n2: [0, 1], duration: 1500 * D, ease: 'inOutSine' }); }, t2);
-          K.reveal([his.el], t2 + 900, 0);
-          at(() => {
-            animate(st, { sag2: g.full2, ...spring({ mass: 1, stiffness: 70, damping: 4.5 }) });
-            animate(st, { sw2: 1, duration: 2000 * D, ease: 'inQuad' });
-          }, t2 + 1500);
-          const d2 = Math.max(700, Math.abs(g.B2[0] - g.A2[0]) * 6.5), t3 = t2 + 1550;
-          at(() => { animate(st, { k2: [0, 1], duration: d2 * D, ease: 'linear' }); }, t3);
-          // 3) ровно к полуночи — петля и узелок
-          const t4 = t3 + d2 + 100;
-          at(() => { tick(24 * 60, 1300); }, t4 - 500);
-          at(() => { animate(st, { lp: [0, 1], duration: 1100 * D, ease: 'inOutSine' }); }, t4);
-          at(() => {
-            animate(st, { tight: 1, ...spring({ mass: 1, stiffness: 160, damping: 9 }) });
-            animate(st, { out: 1, duration: 700 * D, ease: 'inQuad' });
-            animate(st, { sw3: 1, duration: 1200 * D, ease: 'inQuad' });
-            if (!K.REDUCE) animate(knot, { scale: [1, 1.35, 1], duration: 600, delay: 250, ease: 'outBack' });
-          }, t4 + 1150);
-          K.reveal(cap, t4 + 2100, 700);
-          at(() => sh.showNext(), t4 + 3700);
-        });
+        active = true;
+        window.THREAD?.yieldScene();
+        sh.root.classList.remove('on-photo','is-night');
+        sh.root.classList.add('first-stitch-active');
+        sh.snow.stop();
+        window.addEventListener('message',receive);
+        frame.src = 'stops/first-stitch.html';
       },
-      leave() { timers.forEach(clearTimeout); cancelAnimationFrame(raf); },
+      leave() {
+        active = false;
+        window.removeEventListener('message',receive);
+        frame.contentWindow?.postMessage({channel:'first-stitch',type:'dispose'},origin);
+      }
     };
   }
 
   function open(onClose) {
     const sh = K.Shell({ title: 'Декабрь 2025', steps: 4, onClose });
-    K.run(sh, [typing, flame, saved, night]);
+    K.run(sh, [typing, flame, saved, firstStitch]);
   }
   window.STOP_PAGES[0] = { open };
 })();
