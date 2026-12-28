@@ -1,7 +1,7 @@
 /* Остановка 2 — Январь: «Огонёк в метель», 8 января 2026 (время Лизы, UTC+3). */
 (() => {
   'use strict';
-  const { animate, utils, stagger } = anime;
+  const { animate } = anime;
   const K = window.StopKit, W8 = window.JAN_WORDS;
   const M = 'media/jan/';
   const V = (n, dur) => ({ src: M + n, words: W8[n], dur });
@@ -26,19 +26,14 @@
         <g class="ember-flame"><path fill="#f58945" d="M37 18C47 30 55 36 53 47C50 66 23 62 26 44Q27 39 34 31L34 40Q41 33 37 18"/>
         <path fill="#fff3bb" d="M40 34Q53 51 41 58Q29 55 36 45L38 49Z"/></g></svg>
       </button>
-      <div class="jm__foot"><p class="jm__hint">Проведи огонёк вверх по нити или просто коснись его</p></div>
-      <div class="sheet"><div class="thread"></div></div></div>`;
+      <div class="jm__foot"><p class="jm__hint">Проведи огонёк вверх по нити или просто коснись его</p></div></div>`;
     const root = el.querySelector('.jm'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
     const hint = el.querySelector('.jm__hint'), ember = el.querySelector('.jm__ember'), msgEl = el.querySelector('.jm__msg');
-    const sheet = el.querySelector('.sheet'), thread = el.querySelector('.thread');
-    const msgs = [K.message({ who: 'her', name: LIZA, time: '06:40', voice: V('02', 2.8) }), K.message({ who: 'her', name: LIZA, time: '06:40', voice: V('03', 2) })];
-    msgs.forEach((m) => thread.appendChild(m.el));
-    msgs[0].voice.onEnd = () => msgs[1].voice.play();
-
     const img = new Image(); img.src = M + 'stop.jpg';
     let W = 0, H = 0, dpr = 1, photo = null, route = [], samples = [], raf = 0, alive = true;
     let lit = false, done = false, auto = false, progress = 0, target = 0, msgShown = false;
     let fx = 0, fy = 0, vx = 0, life = 0, dark = .72, R = 0, last = 0;
+    let arrivalTimer = 0, disposeArrival;
     const flakes = [], sparks = [];
 
     function layout() {
@@ -165,20 +160,14 @@
       animate(el.querySelector('.jm__head'), { opacity: 0, duration: K.REDUCE ? 0 : 1200, ease: 'inOutSine' });
       ember.hidden = true; hint.hidden = true; auto = false;
       if(msgShown) animate(msgEl,{opacity:0,duration:K.REDUCE?0:280,delay:K.REDUCE?0:820});
-      msgs[0].voice.play();
-      later(() => {
-        // карточка сразу в своём цвете: короткое проявление и выезд снизу, сообщения внутри — следом
-        thread.prepend(msgEl);
-        msgEl.style.removeProperty('top');
-        msgEl.style.opacity = '1';
-        sheet.style.visibility = 'visible';
-        animate(sheet, { opacity: [0, 1], duration: K.REDUCE ? 0 : 160, ease: 'linear' });
-        animate(sheet, { translateY: [40, 0], duration: K.REDUCE ? 0 : 700, ease: 'outCubic' });
-        K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 250, 600);
-      }, 1400);
-      later(() => sh.showNext(), 3400);
+      arrivalTimer = K.later(() => {
+        alive = false;
+        cancelAnimationFrame(raf);
+        img.onload = null;
+        removeEventListener('resize', onResize);
+        disposeArrival = arrival(root, sh, msgEl);
+      }, 1150);
     }
-    const later = K.later;
     let pid=null, startY=0, startT=0;
     function sail(){ if(!done){ ignite(); auto=true; } }
     ember.addEventListener('pointerdown', e=>{
@@ -204,7 +193,132 @@
         addEventListener('resize', onResize);
         raf = requestAnimationFrame(frame);
       },
-      leave() { alive = false; img.onload=null; cancelAnimationFrame(raf); removeEventListener('resize', onResize); K.stopAllVoices(); },
+      leave() {
+        alive = false;
+        img.onload = null;
+        cancelAnimationFrame(raf);
+        removeEventListener('resize', onResize);
+        clearTimeout(arrivalTimer);
+        disposeArrival?.();
+        K.stopAllVoices();
+      },
+    };
+  }
+
+  // ---------- «Ты добралась» ----------
+  function arrival(root, sh, originalMessage) {
+    const pane = document.createElement('section');
+    pane.className = 'ja';
+    pane.setAttribute('aria-label', 'Ты добралась');
+    pane.innerHTML = `
+      <div class="ja__paper">
+        <div class="ja__photo" aria-hidden="true"></div>
+        <div class="ja__letter">
+          <h2 class="ja__title">Ты добралась</h2>
+          <div class="ja__cards">
+            <svg class="ja__thread" aria-hidden="true">
+              <path class="ja__strand" pathLength="100"/>
+              <path class="ja__fibres" pathLength="100"/>
+              <path class="ja__light" pathLength="100"/>
+            </svg>
+          </div>
+          <p class="ja__after" aria-hidden="true">В то холодное утро мне просто хотелось знать, что ты добралась</p>
+        </div>
+      </div>`;
+    const cards = pane.querySelector('.ja__cards');
+    const after = pane.querySelector('.ja__after');
+    const paths = [...cards.querySelectorAll('.ja__thread path')];
+    const light = paths[2];
+    const voices = [K.voice({ ...V('02', 2.8), time: '06:40' }), K.voice({ ...V('03', 2), time: '06:40' })];
+    const contents = [
+      `<div class="ja__from">${originalMessage.querySelector('small').textContent} · <time>${originalMessage.querySelector('i').textContent}</time></div>
+       <p class="ja__text">${originalMessage.querySelector('p').textContent}</p>`,
+      ...voices.map(() => `<div class="ja__from">${LIZA}</div>`),
+    ];
+    const notes = contents.map((content, i) => {
+      const mount = document.createElement('div');
+      mount.className = 'ja__mount';
+      mount.innerHTML = `
+        <article class="ja__card" inert>
+          <svg class="ja__frame" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
+            <path class="ja__stock" d="M9 1H291Q293 6 299 9V71Q293 74 291 79H9Q7 74 1 71V9Q7 6 9 1Z"/>
+            <path class="ja__border" d="M12 5H288Q290 10 295 12V68Q290 70 288 75H12Q10 70 5 68V12Q10 10 12 5Z"/>
+          </svg>
+          <span class="ja__eyelet" aria-hidden="true"></span>
+          ${content}
+        </article>`;
+      const card = mount.firstElementChild;
+      const voice = voices[i - 1];
+      if (voice) {
+        const dur = voice.el.querySelector('.voice__dur');
+        dur.textContent = dur.textContent.replace(', ', ' · ');
+        card.appendChild(voice.el);
+      }
+      cards.appendChild(mount);
+      return card;
+    });
+
+    function layoutThread() {
+      const bounds = cards.querySelector('.ja__thread').getBoundingClientRect();
+      const [[x1, y1], [x2, y2], [x3, y3]] = notes.map((note) => {
+        const box = note.parentElement.getBoundingClientRect();
+        return [box.left - bounds.left + 9, box.top - bounds.top + 23];
+      });
+      const d = `M${x1 + 12} 3 C${x1 - 22} 34 ${x1 - 23} ${y1 - 12} ${x1} ${y1}
+        C${x1 - 9} ${y2 - 3} ${x2 - 45} ${y2 - 16} ${x2} ${y2}
+        C${x2 - 4} ${y2 + 38} ${x3 - 44} ${y3 - 22} ${x3} ${y3}`;
+      paths.forEach((path) => path.setAttribute('d', d));
+    }
+
+    let shimmer, glowing;
+    function stopLight(audio) {
+      if (audio !== glowing) return;
+      shimmer?.cancel();
+      glowing = null;
+    }
+    for (const { audio } of voices) {
+      audio.addEventListener('playing', () => {
+        if (K.REDUCE) return;
+        stopLight(glowing);
+        glowing = audio;
+        const duration = audio.duration * 1000;
+        if (!Number.isFinite(duration) || duration <= 0) return;
+        shimmer = light.animate([
+          { strokeDashoffset: 9, opacity: 0 },
+          { opacity: .8, offset: .12 },
+          { opacity: .8, offset: .86 },
+          { strokeDashoffset: -100, opacity: 0 },
+        ], duration);
+        shimmer.currentTime = audio.currentTime * 1000;
+      });
+      for (const event of ['pause', 'waiting', 'ended', 'error']) {
+        audio.addEventListener(event, () => stopLight(audio));
+      }
+    }
+
+    root.appendChild(pane);
+    sh.root.classList.add('jan-arrival');
+    const observer = new ResizeObserver(layoutThread);
+    observer.observe(cards);
+    notes.forEach((note) => observer.observe(note.parentElement));
+    layoutThread();
+    const timers = [];
+    const reveal = (fn, delay) => K.REDUCE ? fn() : timers.push(setTimeout(fn, delay));
+    reveal(() => pane.classList.add('is-on'), 24);
+    notes.forEach((note, i) => reveal(() => {
+      note.classList.add('is-on');
+      note.inert = false;
+      cards.style.setProperty('--ja-draw', [76, 38, 0][i]);
+    }, 350 + i * 450));
+    reveal(() => {
+      after.classList.add('is-on');
+      after.removeAttribute('aria-hidden');
+      sh.showNext();
+    }, 1750);
+    return () => {
+      timers.forEach(clearTimeout);
+      observer.disconnect();
+      stopLight(glowing);
     };
   }
 
@@ -223,7 +337,7 @@
     return {
       theme: 'night',
       enter() {
-        sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.18, false);
+        sh.root.classList.remove('on-photo', 'jan-arrival'); sh.root.classList.add('is-night'); sh.snow.set(0.18, false);
         // цитата проступает целиком (одно появление), потом её голосовое и его ответ
         const words = el.querySelectorAll('.quote__text span');
         animate(words, { opacity: [0, 1], filter: ['blur(5px)', 'blur(0px)'], duration: K.REDUCE ? 0 : 900, delay: K.REDUCE ? 0 : 300, ease: 'outCubic' });
