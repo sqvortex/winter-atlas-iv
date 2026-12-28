@@ -70,7 +70,7 @@
     else animate(ph, { opacity: 0, duration: D(160), ease: 'inQuad', onComplete: () => { if (!phOn) ph.style.display = 'none'; } });
   };
 
-  $('.lk-grain').style.backgroundImage = 'url(' + window.atlasGrainURL() + ')';
+  if (window.atlasGrainURL) $('.lk-grain').style.backgroundImage = 'url(' + window.atlasGrainURL() + ')';
 
   // ---------- география: азимутальная проекция с центром в Минске ----------
   // в ней направление из центра на любую точку = настоящий пеленг, поэтому стрелка смотрит ровно на город
@@ -662,7 +662,6 @@
   utils.set([svg, labs], { opacity: 0 });
 
   const go = async () => {
-    await layout(); setNeedle();
     animate([svg, labs, iceCv, fx], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
     // вопрос виден сразу, вместе с компасом: экран входа не пустой
     animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), delay: D(150), ease: 'outCubic' });
@@ -677,7 +676,30 @@
     startWander();
     if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
   };
-  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
+  window.prepareLockScreen = async () => {
+    // The corner illustration is the only external image on the entry screen.
+    const spruce = new Image();
+    spruce.src = 'media/spruce.svg';
+    let spruceTimeout;
+    const spruceReady = Promise.race([
+      spruce.decode().then(() => true, () => false),
+      new Promise(resolve => { spruceTimeout = setTimeout(() => resolve(false), 2500); })
+    ]).then(ready => {
+      clearTimeout(spruceTimeout);
+      if (!ready) lock.classList.add('no-spruce');
+    });
+
+    // Measure after the text faces resolve, then recheck dimensions after the
+    // asynchronous frost build (Safari can resize the viewport in that time).
+    head.getBoundingClientRect();
+    await document.fonts?.ready;
+    let drawing;
+    while ((drawing = layout())) {
+      await Promise.all([drawing, spruceReady]);
+      await document.fonts?.ready;
+    }
+    return go;
+  };
 
   function onLockResize() {
     // пока открыта клавиатура, окно Telegram сжимается: компас не перерисовываем рывком, его плавно ведёт fitKb
