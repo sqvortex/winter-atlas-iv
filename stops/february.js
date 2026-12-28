@@ -1,5 +1,5 @@
 /* Остановка 3 — Февраль. Два сна 3–4 февраля и письмо в ночь на 27-е.
-   Одна страница: её голосовые той ночью, его письмо на бумаге (фраза прошита красной нитью), утром — её ответ. */
+   Одна страница: её голосовые той ночью, его письмо на бумаге, утром — её ответ. */
 (() => {
   'use strict';
   const K = window.StopKit, W = window.FEB_WORDS;
@@ -102,17 +102,22 @@
         <p class="page__date">Ночь на 27 февраля 2026</p>
         <h2 class="page__h">Той ночью ты говорила, а&nbsp;я&nbsp;написал письмо</h2>
         <div class="slips feb__voices"></div>
+        <button class="feb__unfold" type="button" aria-controls="feb-letter" aria-expanded="false">Развернуть письмо</button>
       </div>
-      <article class="paper feb__letter">
-        <p class="paper__head">Владислав, 04:31</p>
-        <p>То, что мы с тобой общаемся, это очень круто, мне это очень нравится, мне комфортно с тобой и весело.</p>
-        <p>Время, которое мы играем с тобой или просто общаемся, это <span class="feb__hl">безумно ценное время для меня</span>.</p>
-        <p>Да, у нас бывают различные недопонимания, обиды, даже чуть до конфликтов не доходит, но всё же время, которое мы проводим вместе, когда нам весело и комфортно, стоит этих конфликтов.</p>
-        <p>Я не собираюсь прерывать это общение.</p>
-        <p class="paper__head">04:46</p>
-        <p>Никто никуда не пропадёт и не разорвёт общение.</p>
-        <p class="paper__sign">Доброй ночи, улыбнись, когда проснёшься&nbsp;😊</p>
-      </article>
+      <div class="feb__fold" id="feb-letter" hidden inert>
+        <div class="feb__fold-clip">
+          <article class="paper feb__letter">
+            <p class="paper__head">Владислав, 04:31</p>
+            <p>То, что мы с тобой общаемся, это очень круто, мне это очень нравится, мне комфортно с тобой и весело.</p>
+            <p>Время, которое мы играем с тобой или просто общаемся, это <span class="feb__hl">безумно ценное время для меня</span>.</p>
+            <p>Да, у нас бывают различные недопонимания, обиды, даже чуть до конфликтов не доходит, но всё же время, которое мы проводим вместе, когда нам весело и комфортно, стоит этих конфликтов.</p>
+            <p>Я не собираюсь прерывать это общение.</p>
+            <p class="paper__head">04:46</p>
+            <p>Никто никуда не пропадёт и <span class="feb__hl">не разорвёт</span> общение.</p>
+            <p class="paper__sign">Доброй ночи, улыбнись, когда проснёшься&nbsp;😊</p>
+          </article>
+        </div>
+      </div>
       <div class="page__sec feb__morning"><p class="page__date">Утром</p><div class="slips"></div></div>
     </div></div>`;
     const cd = K.coda('Я и сейчас подписался бы под каждой строчкой того письма.');
@@ -122,18 +127,32 @@
     voices[0].voice.onEnd = () => voices[1].voice.play();
     const morning = K.slip('her', '08:09', ['Меня отрубило тогда извини', 'Как по щелчку']);
     el.querySelector('.feb__morning .slips').appendChild(morning.el);
-    const top = el.querySelector('.feb__top'), letter = el.querySelector('.feb__letter'), sec = el.querySelector('.feb__morning');
-    anime.utils.set([top, letter, sec], { opacity: 0 });
+    const top = el.querySelector('.feb__top'), sec = el.querySelector('.feb__morning');
+    const unfold = el.querySelector('.feb__unfold'), fold = el.querySelector('.feb__fold');
+    unfold.addEventListener('click', () => {
+      unfold.setAttribute('aria-disabled', 'true');
+      fold.classList.add('is-unfolding');
+      fold.hidden = false;
+      const finish = () => {
+        if (sh.closed) return;
+        fold.classList.remove('is-unfolding');
+        fold.inert = false;
+        unfold.setAttribute('aria-expanded', 'true');
+        unfold.textContent = 'Письмо развёрнуто';
+        sh.showNext();
+      };
+      const [motion] = fold.getAnimations();
+      if (motion) motion.finished.then(finish, finish);
+      else finish();
+    }, { once: true });
+    anime.utils.set([top, sec], { opacity: 0 });
     [...voices, morning].forEach((m) => { m.el.style.opacity = 1; });
     return {
       theme: 'night',
       enter() {
         sh.root.classList.remove('on-photo'); sh.root.classList.add('is-night'); sh.snow.set(0.12, false);
-        // одно появление: верх, письмо, утро — три блока
-        K.reveal([top, letter, sec], 150, 450);
-        K.later(() => K.stitchUnder(el.querySelector('.feb__hl'), 0, 1500), 1500);
+        K.reveal([top, sec], 150, 450);
         K.codaIn(cd, null, 1250);
-        sh.showNext();
       },
       leave() { K.stopAllVoices(); },
     };
