@@ -1,88 +1,158 @@
-/* Остановка 7 — Июнь: «Дом в Майнкрафте» (05.06, 10.06, 07.07; время Лизы UTC+3).
-   Одна страница: начало (5.06, «я тебя дождусь»), её фотокарточки из игры и снимки их дома — полароиды, проявляются тапом; итог. */
+/* Остановка 7. Июнь 2026 — три листа одной остановки. */
 (() => {
   'use strict';
-  const { animate } = anime;
   const K = window.StopKit;
 
-  const card = (src, tilt, label) => `<button class="pc" data-photo="${src}" type="button" style="--tilt:${tilt}deg" aria-label="Проявить: ${label}"><img class="pc__img" decoding="async" alt=""><span class="pc__veil"></span></button>`;
+  const leaves = [
+    {
+      date: '5 июня 2026',
+      title: 'Я тебя дождусь',
+      intro: 'У тебя работа, у меня практика в универе. Видимся по вечерам, а днём ты пропадаешь на нашем сервере в Майнкрафте.',
+      messages: [
+        ['his', '09:27', 'Ну или когда я приду полистаем'],
+        ['her', '09:28', 'я тебя дождусь'],
+        ['his', '09:28', 'Не сомневаюсь 😊'],
+      ],
+      end: 'Мне нравилось знать, что после долгого дня меня кто-то ждёт',
+      next: 'К фотокарточкам',
+    },
+    {
+      date: '10 июня 2026 · 16:07',
+      title: 'Твои фотокарточки',
+      album: 'mc',
+      pictures: [1, 2, 3, 4],
+      messages: [
+        ['her', '16:07', 'фотокарточки'],
+        ['his', '16:09', 'Выбрала играться в майнкрафт, вместо посиделок со мной 😒'],
+        ['her', '16:09', 'ты на учебе 😑'],
+      ],
+      end: 'Даже когда мы не были на звонке, ты делилась со мной нашим маленьким миром',
+      next: 'К нашему дому',
+    },
+    {
+      date: 'Июнь 2026',
+      title: 'Наш дом',
+      album: 'house',
+      pictures: [2, 1, 3, 4, 5],
+      messages: [
+        ['her', '7 июля, 12:52', 'А как найти дом'],
+        ['his', '12:53', 'Побегай по крепости этой, там где-то будет лесенка из блоков'],
+      ],
+      end: 'Помнишь, ты спросила, как найти дом? А я сейчас смотрю на эти снимки и думаю, как мне нравится говорить «наш дом».',
+      next: 'Вернуться к карте',
+    },
+  ];
 
-  function photos(el, sh) {
-    const tilts = [-3, 2.5, 2, -2.5, 1.5, -2, 3, -1.5, 2];
-    const mc = [1, 2, 3, 4].map((i, k) => card(`media/jun/mc${i}.jpg`, tilts[k], `фотокарточка ${i}`)).join('');
-    const house = [1, 2, 3, 4, 5].map((i, k) => card(`media/jun/house${i}.jpg`, tilts[k + 4], `наш дом, снимок ${i}`)).join('');
-    el.innerHTML = `<div class="scene__pad"><div class="page jun">
-      <div class="jun__0">
-        <p class="page__date">5 июня 2026</p>
-        <p class="page__cap">У тебя работа, у меня практика в универе. Видимся по вечерам, а днём ты пропадаешь на нашем сервере в Майнкрафте.</p>
-        <div class="slips jun__s0"></div>
-      </div>
-      <div class="jun__a page__sec">
-        <p class="page__date">10 июня 2026 · <b>16:07</b></p>
-        <h2 class="page__h">Твои фотокарточки из&nbsp;игры</h2>
-        <p class="page__cap jun__hint">Коснись, чтобы проявить. Ещё раз — чтобы увеличить.</p>
-        <div class="cards__grid">${mc}</div>
-        <div class="slips jun__s1"></div>
-      </div>
-      <div class="page__sec jun__b">
-        <p class="page__date">Наш дом</p>
-        <div class="cards__grid jun__house">${house}</div>
-        <div class="slips jun__s2"></div>
-      </div>
-    </div></div>`;
-    const s0 = [K.slip('his', '09:27', 'Ну или когда я приду полистаем'), K.slip('her', '09:28', 'я тебя дождусь'), K.slip('his', '09:28', 'Не сомневаюсь 😊')];
-    s0.forEach((m) => { el.querySelector('.jun__s0').appendChild(m.el); m.el.style.opacity = 1; });
-    const cd = K.coda('Помнишь, ты спросила, как найти дом? А я сейчас смотрю на эти снимки и думаю, как мне нравится говорить «наш дом».');
-    el.querySelector('.jun').appendChild(cd);
-    const s1 = [K.slip('her', '16:07', 'фотокарточки'), K.slip('his', '16:09', 'Выбрала играться в майнкрафт, вместо посиделок со мной 😒'), K.slip('her', '16:09', 'ты на учебе 😑')];
-    const s2 = [K.slip('her', '7 июля, 12:52', 'А как найти дом'), K.slip('his', '12:53', 'Побегай по крепости этой, там где-то будет лесенка из блоков')];
-    s1.forEach((m) => el.querySelector('.jun__s1').appendChild(m.el));
-    s2.forEach((m) => el.querySelector('.jun__s2').appendChild(m.el));
-    [...s1, ...s2].forEach((m) => { m.el.style.opacity = 1; });
-    const hint = el.querySelector('.jun__hint');
-    let shown = 0;
-    el.querySelectorAll('.pc').forEach(c=>{
-      const image=c.querySelector('.pc__img');
-      const originalLabel=c.getAttribute('aria-label');
-      image.onerror=()=>{
-        c.classList.add('retry');
-        c.setAttribute('aria-label',originalLabel.replace('Проявить','Повторить загрузку'));
+  const stitch = (height, paths) => `<svg class="jun-stitch" aria-hidden="true" viewBox="0 0 360 ${height}">
+    ${paths.map(d => `<path pathLength="1" d="${d}"/>`).join('')}
+  </svg>`;
+
+  const windows = `<div class="jun-windows">
+    <img src="media/jun/windows.svg" alt="" width="360" height="152">
+    ${stitch(152, ['M100 139 C132 157 139 99 180 120 C210 100 182 85 180 102 C174 84 150 102 180 120 C215 143 218 151 263 138'])}
+  </div>`;
+
+  // По одному стежку от середины разворота к каждой проявленной карточке.
+  const albumThread = stitch(244, [
+    'M180 122 C142 127 143 107 110 112 S73 127 45 110',
+    'M180 122 C206 120 231 102 262 111 S288 122 313 108',
+    'M180 122 C167 145 185 190 172 217 Q168 234 155 232 T109 234',
+    'M180 122 C193 142 175 196 189 220 S236 226 263 235',
+  ]);
+  const homeThread = stitch(270, [
+    'M86 181 C140 211 183 162 215 186 S299 181 342 199 C373 211 374 267 341 268 S287 258 238 266 S159 257 112 266 S20 276 17 261 C15 250 42 250 34 266 S-5 264 -220 260',
+  ]);
+
+  function album(el, leaf) {
+    const home = leaf.album === 'house';
+    const group = el.querySelector('.jun-prints');
+    const hint = el.querySelector('.jun-hint');
+    group.innerHTML = home ? homeThread : albumThread;
+    const stitches = group.querySelectorAll('.jun-stitch path');
+    const cards = leaf.pictures.map((number, i) => {
+      const title = (home ? 'Наш дом, снимок ' : 'Фотокарточка из игры ') + (i + 1);
+      const src = `media/jun/${leaf.album}${number}.jpg`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'jun-print';
+      button.innerHTML = `<img alt="" decoding="async"><span class="jun-veil" aria-hidden="true">
+        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">
+          <circle cx="80" cy="39" r="13" fill="#fff5c9"/>
+          <path fill="#fffaf0" d="M37 24l1 4 4 1-4 1-1 4-1-4-4-1 4-1zm75-9 1 5 5 1-5 1-1 5-1-5-5-1 5-1zM55 12h2v2h-2zm69 23h2v2h-2z"/>
+          <path fill="currentColor" opacity=".38" d="M0 39l30 9 18-3 32 13 32-16 20 1 28-14v61H0Z"/>
+          <path fill="currentColor" opacity=".7" d="M0 48q49 0 83 21 29-8 77-20v41H0Z"/>
+          <path fill="currentColor" d="M0 62l15 4 7-14-3 1 6-14 6 14-3-1 6 16 21 9 74-11 5-10-2 1 4-10 5 10-3-1 4 8 18-5v31H0Z"/>
+        </svg></span>`;
+      const img = button.querySelector('img');
+      const update = () => {
+        const action = button.classList.contains('retry') ? 'Повторить загрузку' :
+          button.classList.contains('developed') ? 'Увеличить' : 'Проявить';
+        button.setAttribute('aria-label', action + ': ' + title);
       };
-      image.onload=()=>{
-        c.classList.remove('retry');
-        c.setAttribute('aria-label',c.dataset.on ? originalLabel.replace('Проявить','Увеличить') : originalLabel);
-      };
-      image.src=c.dataset.photo;
-      c.addEventListener('click', () => {
-      if(c.classList.contains('retry')){
-        image.src=c.dataset.photo;
-        return;
-      }
-      if (c.dataset.on) {
-        const cards=[...el.querySelectorAll('.pc[data-on]')];
-        const photos=cards.map(card=>({src:card.dataset.photo,title:card.getAttribute('aria-label').replace('Увеличить: ','')}));
-        Moments.album(el,photos,photos[cards.indexOf(c)]);
-        return;
-      }
-      c.setAttribute('aria-label',c.getAttribute('aria-label').replace('Проявить','Увеличить'));
-      c.dataset.on = '1'; shown++;
-      animate(c, { scale: [1, 1.04, 1], duration: K.REDUCE ? 0 : 500, ease: 'outCubic' });
-      animate(c.querySelector('.pc__veil'), { opacity: [1, 0], duration: K.REDUCE ? 0 : 1600, ease: 'inOutSine' });
-      animate(c.querySelector('.pc__img'), { filter: ['sepia(1) brightness(1.6) blur(3px)', 'sepia(0) brightness(1) blur(0px)'], duration: K.REDUCE ? 0 : 2000, ease: 'outCubic' });
-      hint.textContent = shown===9 ? 'Все снимки проявились. Коснись любого, чтобы увеличить.' : 'Проявлено '+shown+' из 9. Ещё одно касание увеличит снимок.';
+      img.onerror = () => { button.classList.add('retry'); update(); };
+      img.onload = () => { button.classList.remove('retry'); update(); };
+      if (home && i === 0) button.classList.add('developed');
+      update();
+      img.src = src;
+      button.addEventListener('click', () => {
+        if (button.classList.contains('retry')) { img.src = src; return; }
+        if (button.classList.contains('developed')) {
+          const shown = cards.filter(c => c.button.classList.contains('developed'));
+          Moments.album(el, shown, cards[i]);
+          return;
+        }
+        button.classList.add('developed');
+        update();
+        if (!home) stitches[i].classList.add('draw');
+        const count = group.querySelectorAll('.developed').length;
+        hint.textContent = count === cards.length
+          ? 'Все снимки проявились. Коснись любого, чтобы увеличить.'
+          : `Проявлено ${count} из ${cards.length}. Ещё одно касание увеличит снимок.`;
       });
+      group.insertBefore(button, group.lastElementChild);
+      return { button, title, src };
     });
-    const blocks = [el.querySelector('.jun__0'), el.querySelector('.jun__a'), el.querySelector('.jun__b')];
-    anime.utils.set(blocks, { opacity: 0 });
-    return {
-      theme: 'day',
-      enter() { sh.root.classList.remove('on-photo', 'is-night'); sh.snow.set(0, true); K.reveal(blocks, 150, 900); K.codaIn(cd, null, 3200); sh.showNext(); },
+  }
+
+  function scene(leaf) {
+    return (el, sh) => {
+      el.innerHTML = `<div class="scene__pad">
+        <article class="jun-leaf jun-${leaf.album || 'evening'}">
+          <header>
+            <p class="jun-date">${leaf.date}</p>
+            <h2>${leaf.title}</h2>
+          </header>
+          ${leaf.album ? `<div class="jun-prints" role="group" aria-label="${leaf.album === 'mc' ? 'Твои фотокарточки из игры' : 'Наш дом'}"></div>
+            <p class="jun-hint" aria-live="polite">Коснись, чтобы проявить. Ещё раз — чтобы увеличить.</p>`
+            : `${windows}<p class="jun-intro">${leaf.intro}</p>`}
+          <div class="slips"></div>
+          <p class="jun-end">${leaf.end}</p>
+        </article>
+      </div>`;
+      if (leaf.album) album(el, leaf);
+      const slips = el.querySelector('.slips');
+      for (const message of leaf.messages) slips.append(K.slip(...message).el);
+
+      let timer;
+      return {
+        theme: 'day',
+        enter() {
+          sh.snow.set(0, true);
+          const show = () => sh.showNext(leaf.next);
+          if (K.REDUCE) show();
+          else timer = setTimeout(show, leaf.album === 'house' ? 1550 : 780);
+        },
+        leave() {
+          clearTimeout(timer);
+          el.inert = true;
+        },
+      };
     };
   }
 
   function open(onClose) {
-    const sh = K.Shell({ title: 'Июнь 2026', steps: 1, onClose });
-    K.run(sh, [photos]);
+    const sh = K.Shell({ title: 'Июнь 2026', cls: 'june', steps: leaves.length, onClose });
+    K.run(sh, leaves.map(scene));
   }
   window.STOP_PAGES[6] = { open };
 })();
