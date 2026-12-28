@@ -7,8 +7,8 @@
 (() => {
   const SRC = 'media/music/winter-memories.mp3';
   const KEY = 'liza.music';
-  const VOL = 0.12;      // обычная громкость
-  const DUCK = 0.025;    // под голосовыми
+  const VOL = 0.06;      // обычная громкость
+  const DUCK = 0.0125;   // под голосовыми
 
   const readPref = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
   const savePref = (v) => { try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* приватный режим */ } };
