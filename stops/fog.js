@@ -85,7 +85,14 @@
           </svg>
           <p style="color:var(--thread)">14 секунд до моего ответа.</p>
         </div>
-        <div class="thread" style="margin-top:2vh"></div></div><div class="thread fc-continuation"></div></div></div>
+        <div class="thread" style="margin-top:2vh"></div></div><div class="thread fc-continuation"></div>
+        <div class="fc-epilogue" aria-hidden="true">
+          <svg aria-hidden="true" viewBox="0 0 400 72" preserveAspectRatio="none">
+            <path pathLength="1" vector-effect="non-scaling-stroke" d="M-12 57 C60 58 110 35 159 32 C200 29 236 46 220 58 C204 70 179 56 194 37 C216 8 300 43 412 15"/>
+          </svg>
+          <p>После восьмидесяти дней тишины всё снова началось с одного „привет“</p>
+        </div>
+        <div class="fc-next"></div></div></div>
       <div class="hint fc-hint"><span>Протри середину экрана пальцем</span>
         <button type="button" disabled>Рассеять туман</button></div>`;
     const $ = (s) => el.querySelector(s);
@@ -116,6 +123,26 @@
     sequence.forEach(node => node.style.visibility = 'hidden');
     sepPad.style.overflowY = 'hidden';
     $('.fc-sep .datesep').style.marginBottom = '1.5vh';
+    const epilogue = $('.fc-epilogue'), nextSlot = $('.fc-next');
+    let epilogueObserver;
+    function revealEpilogue() {
+      const reveal = () => {
+        epilogue.removeAttribute('aria-hidden');
+        epilogueObserver?.disconnect();
+      };
+      if (K.REDUCE) { reveal(); return; }
+      epilogueObserver = new IntersectionObserver(([entry]) => {
+        if (alive && entry.isIntersecting) reveal();
+      }, { root: sepPad, threshold: 0.3 });
+      epilogueObserver.observe(epilogue.querySelector('svg'));
+    }
+    function placeOctoberButton() {
+      if (sh.reading || !sh.next.classList.contains('is-on')) return;
+      const focused = document.activeElement === sh.next;
+      nextSlot.append(sh.next);
+      if (focused) sh.next.focus({ preventScroll: true });
+      sepPad.removeEventListener('scroll', placeOctoberButton);
+    }
     function fourteen() {
       if (!alive) return;
       const show = node => {
@@ -126,8 +153,10 @@
       const read = () => {
         sepPad.style.overflowY = 'auto';
         sh.showNext('К октябрю');
+        sepPad.addEventListener('scroll', placeOctoberButton, { passive: true });
+        placeOctoberButton();
       };
-      if (K.REDUCE) { sequence.forEach(show); onReply?.(); read(); return; }
+      if (K.REDUCE) { sequence.forEach(show); onReply?.(); revealEpilogue(); read(); return; }
       show(days);
       later(() => {
         arc.style.strokeDasharray = '1 1';
@@ -149,6 +178,7 @@
             later(() => {
               sep.slice(2).forEach(m => show(m.el));
               disc.forEach((m,i) => later(() => show(m.el), 1200*i));
+              later(revealEpilogue, 1200 * (disc.length - 1) + 480);
               read();
             }, 2000);
           }
@@ -327,7 +357,7 @@
           july();
         }
       },
-      leave() { alive = false; stopDemo(); fog && fog.stop(); },
+      leave() { alive = false; epilogueObserver?.disconnect(); stopDemo(); fog && fog.stop(); },
     };
   };
 
