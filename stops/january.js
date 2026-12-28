@@ -325,15 +325,30 @@
   // ---------- 3. «голос стал живым» ----------
   function alive(el, sh) {
     const text = 'голос у тебя стал каким-то живым даже, не как всегда';
-    el.innerHTML = `<div class="scene__pad"><div class="quote">
+    el.innerHTML = `<div class="scene__pad jan-finish"><div class="quote">
       <p class="quote__time">06:41</p>
       <p class="quote__text">${text.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p>
       <p class="quote__by">${VLAD}</p>
       <div class="slips"></div>
+      <section class="jan-coda" aria-labelledby="jan-coda-title">
+        <h2 class="jan-coda__title" id="jan-coda-title">После метели</h2>
+        <div class="jan-coda__city" aria-hidden="true">
+          <div class="jan-coda__snow"></div>
+          <svg class="jan-coda__stitch" viewBox="0 0 360 240" preserveAspectRatio="none">
+            <path pathLength="1" d="M-4 216 C40 193 66 221 112 202 S166 161 204 162 S250 154 269 127"/>
+          </svg>
+        </div>
+        <p class="jan-coda__line">Ты была за тысячу километров, а я переживал за тебя так, словно был рядом</p>
+        <button class="jan-coda__back" type="button">Вернуться к карте</button>
+      </section>
     </div></div>`;
     const thread = el.querySelector('.slips');
     const msgs = [K.slip('her', '06:43', null, V('05', 21)), K.slip('his', '06:44', 'бедняжка 🥺')];
     msgs.forEach((m) => { thread.appendChild(m.el); });
+    const pad = el.querySelector('.jan-finish');
+    const coda = el.querySelector('.jan-coda');
+    coda.querySelector('.jan-coda__back').addEventListener('click', () => sh.advance());
+    let codaObserver;
     return {
       theme: 'night',
       enter() {
@@ -343,9 +358,18 @@
         animate(words, { opacity: [0, 1], filter: ['blur(5px)', 'blur(0px)'], duration: K.REDUCE ? 0 : 900, delay: K.REDUCE ? 0 : 300, ease: 'outCubic' });
         animate(el.querySelector('.quote__by'), { opacity: [0, 1], duration: K.REDUCE ? 0 : 600, delay: K.REDUCE ? 0 : 1000, ease: 'outCubic' });
         K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 1600, 500);
-        setTimeout(() => sh.showNext(), K.REDUCE ? 0 : 2600);
+        if (!K.REDUCE && 'IntersectionObserver' in window) {
+          codaObserver = new IntersectionObserver(([entry]) => {
+            if (entry.intersectionRatio < .22) return;
+            coda.classList.add('is-on');
+            sh.snow.set(0, false);
+            codaObserver.disconnect();
+          }, { root: pad, threshold: .22 });
+          coda.classList.add('will-reveal');
+          codaObserver.observe(coda);
+        }
       },
-      leave() { K.stopAllVoices(); },
+      leave() { codaObserver?.disconnect(); K.stopAllVoices(); },
     };
   }
 
