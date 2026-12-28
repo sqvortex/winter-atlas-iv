@@ -141,15 +141,26 @@
       leave(){dead=true;cancelAnimationFrame(raf);image.onerror=image.onload=null;sheet.onerror=null;rec.onEnd=null;K.stopAllVoices();}};
   }
   function after(el,sh){
-    el.innerHTML=`<div class="scene__pad mt-pad"><div class="mt-finale">
+    el.innerHTML=`<div class="scene__pad mt-final-pad"><div class="mt-finale">
       <p class="page__date">30 марта 2026</p>
-      <svg viewBox="0 0 280 44" aria-hidden="true"><path d="M0 24Q77 12 103 26T143 21C147 6 127 14 137 24Q146 33 177 23T280 24" fill="none" stroke="var(--thread)" stroke-width="2"/><path d="M215 1 217 11 226 13 217 15 215 25 213 15 204 13 213 11Z" fill="#cb923d"/></svg>
+      <svg class="mt-final-rule" viewBox="0 0 280 44" aria-hidden="true"><path d="M0 24Q77 12 103 26T143 21C147 6 127 14 137 24Q146 33 177 23T280 24" fill="none" stroke="var(--thread)" stroke-width="1.7" stroke-linecap="round"/><path d="M215 1 217 11 226 13 217 15 215 25 213 15 204 13 213 11Z" fill="#cb923d"/></svg>
       <div class="slips"></div>
+      <svg class="mt-final-thread" viewBox="0 0 400 88" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="1" d="M48 1C10 38 59 64 114 66C149 68 171 58 164 46C157 34 134 45 144 60C155 78 184 84 217 81C270 77 315 55 371 65Q391 68 406 74"/>
+      </svg>
+      <p class="mt-final-note">Даже в самые обычные дни мне хотелось, чтобы ты была рядом</p>
     </div></div>`;
     const lines=[K.slip('his','19:12',['Я устал','Приходи быстрее']),K.slip('her','19:13',['От чего🥺']),K.slip('his','19:13',['Сидеть тухнуть без тебя'])];
-    for(const line of lines)el.querySelector('.slips').append(line.el);
+    const cards=lines.map(line=>line.el);
+    const thread=el.querySelector('.mt-final-thread path'),note=el.querySelector('.mt-final-note');
+    el.querySelector('.slips').append(...cards);
     return {theme:'day',enter(){
-      K.reveal(lines.map(x=>x.el),200,1050);
+      const threadDelay=2300,threadDuration=1050;
+      K.reveal(cards,200,760);
+      if(!K.REDUCE)thread.animate({strokeDashoffset:[1,0]},{
+        delay:threadDelay,duration:threadDuration,easing:'ease-in-out',fill:'backwards'
+      });
+      K.reveal([note],threadDelay+threadDuration);
       sh.showNext();
     }};
   }
