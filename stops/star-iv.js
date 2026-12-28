@@ -5,8 +5,9 @@ window.prepareStarIV=async function(img,cancelled){
  const bg=board(),litbg=board()
  let ctx=bg.getContext('2d',{willReadFrequently:true})
  ctx.drawImage(img,0,0,852,1846)
- let dark=ctx.getImageData(0,0,852,1846),bright=ctx.getImageData(0,0,852,1846)
+ let dark=ctx.getImageData(0,0,852,1846),bright=ctx.createImageData(852,1846)
  const D=dark.data,B=bright.data
+ B.set(D.subarray(0,815*852*4))
  let slice=performance.now()
  for(let y=815;y<1846;y++){
   if(performance.now()-slice>6){
@@ -296,6 +297,8 @@ for(const side of [-1,1]){
 }
 const owner=new Int32Array(N*N),occlusion=new Uint8Array(N*N)
 let previous=-1,noise=27
+// Include both the yarn and its shadow in this frame's upload.
+let left=N,topEdge=N,right=0,bottom=0
 function resetLoom(){
  for(let s of threads){s.cursor=0;s.k=1;s.tip=null;s.j=1}
  buf.fill(0);owner.fill(0);occlusion.fill(0);ctx.clearRect(0,0,N,N);noise=27
@@ -319,6 +322,9 @@ function spool(s,t){
   const mark=(1+Math.round(q*5))*s.side
   s.tip=[(x-N/2)/R,(y-N/2)/R]
   let nx=-vy,ny=vx, light=-(.41*nx+.83*ny),radius=rad*(1+.045*S(twist)+.028*S(q*.62))
+  let pad=radius+6
+  left=Math.min(left,Math.floor(x-pad));right=Math.max(right,Math.ceil(x+pad))
+  topEdge=Math.min(topEdge,Math.floor(y-pad));bottom=Math.max(bottom,Math.ceil(y+pad))
   for(let h=-radius-5;h<=radius+5;h+=.61){
    let m=Math.floor(x+nx*h)+Math.floor(y+ny*h)*N,i=m*4
    if(Math.abs(h)>radius+.28){
@@ -398,7 +404,8 @@ function weave(t,idle){
  if(t>=5.64&&t!==previous&&previous<13.2){
   for(let step=Math.max(5.64,previous);step<t;step+=.016)
    for(let s of threads)if(s.time<step+.016&&s.end>=step)spool(s,Math.min(step+.016,t))
-  ctx.putImageData(pixels,0,0)
+  if(right>left)ctx.putImageData(pixels,0,0,left,topEdge,right-left,bottom-topEdge)
+  left=topEdge=N;right=bottom=0
  }
  previous=t
  if(t<5.64)return
@@ -409,9 +416,10 @@ function weave(t,idle){
  for(let s of threads)if(t>s.time&&t<s.end&&s.tip){
    let [x,y]=s.tip;dot(x,y,s.width*.47,red);dot(x-.26,y-.32,.45,'#ffc091')
  }
+ // Compute light propagation after the last stitch, before the first pulse.
+ if(!finished&&t>=13.2)gild()
  if(!pulse)return
- if(!finished){gild();gleam(dt)}
- else if(dt<2.8)gleam(dt)
+ if(dt<2.8)gleam(dt)
  local(0,0,0,1,()=>g.drawImage(halo,-120,-120,240,240),breath)
  for(let i=0;i<8;i++){
    let r=span[i],[x,y]=tip(i),arrival=dt-r*.0128
@@ -460,7 +468,6 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let at=0,clock=0,playing=false,raf,now=0,paused=false,dead=false
 function tick(time){
  if(dead||paused||document.hidden||document.querySelector('#fork:not([hidden])'))return
- if(now&&time-now<15&&!motion.matches){raf=requestAnimationFrame(tick);return}
  let dt=now?Math.max(0,Math.min(.1,(time-now)/1000)):0
  now=time;clock+=dt
  const previous=at
@@ -493,7 +500,7 @@ return {
   dead=true;cancelAnimationFrame(raf);sizes.disconnect();layers.disconnect()
   motion.removeEventListener('change',resume)
   document.removeEventListener('visibilitychange',resume)
-  cv.width=cv.height=1
+  loom.width=loom.height=halo.width=halo.height=cv.width=cv.height=1
  }
 }
 }

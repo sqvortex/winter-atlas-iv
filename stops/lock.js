@@ -70,14 +70,7 @@
     else animate(ph, { opacity: 0, duration: D(160), ease: 'inQuad', onComplete: () => { if (!phOn) ph.style.display = 'none'; } });
   };
 
-  // бумажное зерно, как на карте
-  {
-    const c = document.createElement('canvas'); c.width = c.height = 220;
-    const x = c.getContext('2d'), img = x.createImageData(220, 220);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
-    x.putImageData(img, 0, 0);
-    $('.lk-grain').style.backgroundImage = `url(${c.toDataURL()})`;
-  }
+  $('.lk-grain').style.backgroundImage = 'url(' + window.atlasGrainURL() + ')';
 
   // ---------- география: азимутальная проекция с центром в Минске ----------
   // в ней направление из центра на любую точку = настоящий пеленг, поэтому стрелка смотрит ровно на город
@@ -121,11 +114,16 @@
     el('rect', { class: 'lk-neat lk-neat--in', x: 17, y: 17, width: W - 34, height: H - 34 }, grat);
   }
 
+  let layoutKey;
   function layout() {
     W = lock.clientWidth; H = lock.clientHeight;
-    drawGrat();
+
     const hh = head.offsetHeight, fh = foot.offsetHeight, wh = word.offsetHeight;
     const inset = parseFloat(getComputedStyle(lock).getPropertyValue('--safe-b')) || 0;
+    const key = [W,H,hh,fh,wh,inset,devicePixelRatio].join('/');
+    if (key === layoutKey) return;
+    layoutKey = key;
+    drawGrat();
     R = clamp(Math.min(W * 0.42, (H - inset - hh - fh - wh - 180) / 2), 82, 220);
     cx = W / 2;
     cy = clamp(H * 0.46, hh + R + 64, H - inset - R - fh - wh - 96);
@@ -136,7 +134,7 @@
     svg.style.transformOrigin = fx.style.transformOrigin = labs.style.transformOrigin = `${f(cx)}px ${f(cy)}px`;
     K = (R * 0.7) / NN.km;   // Нижний — на 0.7 радиуса
     draw();
-    buildIce();
+    return buildIce();
   }
 
   function draw() {
@@ -293,7 +291,7 @@
   };
   const fbm = (x, y, o) => { let s = 0, a = 0.5, fr = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * fr + i * 17.3, y * fr - i * 9.1); n += a; fr *= 2.03; a *= 0.5; } return s / n; };
 
-  function buildIce() {
+  async function buildIce() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const S = Math.ceil(R * 2.1), X = cx - S / 2, Y = cy - S / 2;
     IN = Math.round(S * dpr);
@@ -303,11 +301,18 @@
     iceCv.style.clipPath = `circle(${glass}px at 50% 50%)`;
     const [nx, ny] = pt(NN), dx = (nx - cx) / (.7 * R), dy = (ny - cy) / (.7 * R);
     const off = document.createElement('canvas'); off.width = off.height = IN;
-    const g = off.getContext('2d');
+    const g = off.getContext('2d', {willReadFrequently:true});
     const img = g.createImageData(IN, IN), d = img.data;
     iM = new Uint8Array(IN * IN);
     const c0 = IN / 2, k = 1 / (R * dpr);   // пиксели → доли радиуса компаса
-    for (let y = 0; y < IN; y++) for (let x = 0; x < IN; x++) {
+    // On first load the glass is clear. Yield while preparing the frost.
+    let slice = performance.now();
+    for (let y = 0; y < IN; y++) {
+      if (phase === 'intro' && performance.now() - slice > 6) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        slice = performance.now();
+      }
+      for (let x = 0; x < IN; x++) {
       const ux = (x - c0) * k, uy = (y - c0) * k, r = Math.hypot(ux, uy);
       if (r > .8) continue;
       const i = y * IN + x, n = fbm(ux * 3.2 + 5, uy * 3.2 + 5, 4), nf = vnoise(ux * 40, uy * 40);
@@ -319,6 +324,7 @@
       const w = clamp(0.55 + (n - 0.5) * 0.9 + (nf - 0.5) * 0.3, 0, 1);   // белее или голубее
       d[i * 4] = 206 + 46 * w; d[i * 4 + 1] = 222 + 31 * w; d[i * 4 + 2] = 234 + 20 * w; d[i * 4 + 3] = a * 255;
       iM[i] = clamp(r * 0.88 + (fbm(ux * 2.2 - 3, uy * 2.2 + 7, 3) - 0.5) * 0.36, 0, 1) * 255;
+    }
     }
     g.putImageData(img, 0, 0);
 
@@ -616,6 +622,15 @@
     animate([svg, iceCv, labs, fx], { scale: 0.55, opacity: 0, duration: D(650), ease: 'inCubic' });
     setTimeout(release, D(600));
     await play(lock, { opacity: 0, duration: D(700), delay: D(650), ease: 'inQuad' });
+    removeEventListener('resize', onLockResize);
+    vv?.removeEventListener('resize', kbLater);
+    vv?.removeEventListener('scroll', kbLater);
+    cancelAnimationFrame(kbRaf);
+    cancelAnimationFrame(raf);
+    sparks.forEach(sp => sp.a?.pause());
+    tailA?.pause(); blink?.pause();
+    iRGB = iA = iM = iImg = i32 = null;
+    iceCv.width = iceCv.height = 1;
     lock.remove();
   }
 
@@ -641,15 +656,13 @@
   }
 
   // ---------- старт ----------
-  layout();
   utils.set([head, foot], { opacity: 0 });
   utils.set(caret, { opacity: 0 });
-  utils.set(herG, { opacity: 0.45 });
-  st.base = REST + 95; setNeedle();
+  st.base = REST + 95;
   utils.set([svg, labs], { opacity: 0 });
 
   const go = async () => {
-    layout(); setNeedle();
+    await layout(); setNeedle();
     animate([svg, labs, iceCv, fx], { opacity: [0, 1], scale: [0.94, 1], duration: D(900), ease: 'outCubic' });
     // вопрос виден сразу, вместе с компасом: экран входа не пустой
     animate(head, { opacity: [0, 1], translateY: [12, 0], duration: D(900), delay: D(150), ease: 'outCubic' });
@@ -666,11 +679,12 @@
   };
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(go);
 
-  addEventListener('resize', () => {
+  function onLockResize() {
     // пока открыта клавиатура, окно Telegram сжимается: компас не перерисовываем рывком, его плавно ведёт fitKb
     if (phase !== 'ready' || busy || chs.length || kb || document.activeElement === input) return;
     layout();
-  });
+  }
+  addEventListener('resize', onLockResize);
 
   // ---------- клавиатура (iPhone, в т.ч. браузер Telegram) ----------
   // экран не сжимается под клавиатурой, поэтому сами поднимаем вопрос, компас, поле и подсказку

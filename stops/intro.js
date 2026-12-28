@@ -70,15 +70,7 @@
   cardClip.className = 'in-cardclip';
   card.before(cardClip); cardClip.appendChild(card);
 
-  // бумажное зерно
-  {
-    const c = document.createElement('canvas'); c.width = c.height = 220;
-    const x = c.getContext('2d'), img = x.createImageData(220, 220);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
-    x.putImageData(img, 0, 0);
-    root.querySelectorAll('.in-grain').forEach((g) => { g.style.backgroundImage = `url(${c.toDataURL()})`; });
-    window.__inGrain = c.toDataURL();
-  }
+  root.querySelectorAll('.in-grain').forEach(g => { g.style.backgroundImage = 'url(' + window.atlasGrainURL() + ')'; });
 
   // ---------- конверт: задняя стенка, лицевой карман, клапан ----------
   const back = el('g', {}, svgBack);
@@ -156,7 +148,7 @@
     return g;
   };
   const EDGE = { top: edgeMark(CX, 0, 0, -1), bot: edgeMark(CX, EH, 0, 1), left: edgeMark(0, CY, -1, 0), right: edgeMark(EW, CY, 1, 0) };
-  grainImg.setAttribute('href', window.__inGrain); delete window.__inGrain;
+  grainImg.setAttribute('href', window.atlasGrainURL());
   const edge = (n, on, ms = 260) => animate(EDGE[n], { opacity: on ? 1 : 0, duration: D(ms), ease: 'outQuad' });
 
   // ---------- геометрия ----------
@@ -522,7 +514,10 @@
     (document.getElementById('app') || document.body).appendChild(stamp);
     animate(stamp, { opacity: [0, 1], scale: [1.18, 1], rotate: [5, 4], duration: D(420), ease: 'outCubic' });
     await play(wrapEl, { opacity: 0, duration: D(320), ease: 'inQuad' });
-    alive = false; root.remove();
+    alive = false;
+    removeEventListener('resize', onIntroResize);
+    root.remove();
+    window.INTRO = null;
   });
   // кончик нитки на экране (с учётом улетающего листа): отсюда общая игла (stops/thread.js) ведёт её дальше
   let lastKnot = null;
@@ -538,11 +533,12 @@
   go.hidden = true;
   card.style.opacity = 0;
   layout();
-  addEventListener('resize', () => {
+  function onIntroResize() {
     if (!alive) return;
     layout();
     if (phase === 'card' || phase === 'leaving') settleCard();
-  });
+  }
+  addEventListener('resize', onIntroResize);
 
   const gate = window.LOCK_GATE || Promise.resolve();
   window.LOCK_GATE = gate.then(() => {

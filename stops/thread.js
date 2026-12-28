@@ -10,6 +10,15 @@
    - app.js: передаёт точку иглы карты (THREAD.origin) и возвращает иглу карты после остановки. */
 (() => {
   'use strict';
+  let grain;
+  function grainURL() {
+    if (grain) return grain;
+    const c = document.createElement('canvas'); c.width = c.height = 220;
+    const x = c.getContext('2d'), img = x.createImageData(220, 220);
+    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
+    x.putImageData(img, 0, 0); grain = c.toDataURL(); return grain;
+  }
+  window.atlasGrainURL = grainURL;
   const { animate } = anime;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const D = (ms) => (REDUCE ? 0 : ms);
@@ -93,7 +102,8 @@
   function rope(parent, cls) {
     const g = el('g', { class: 'th-rope' + (cls ? ' ' + cls : '') }, parent);
     const parts = ['sh', 'base', 'ply', 'hi'].map((c) => el('path', { class: 'th-rope__' + c }, g));
-    return { g, set(d) { parts.forEach((p) => p.setAttribute('d', d)); } };
+    let lastPath;
+    return { g, set(d) { if (d === lastPath) return; lastPath = d; parts.forEach((p) => p.setAttribute('d', d)); } };
   }
 
   // ---------- геометрия нити ----------

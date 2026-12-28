@@ -32,12 +32,7 @@
   const isWord = (v) => cyrb53(norm(v)) === HASH;
   const remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
   const remember = () => { try { localStorage.setItem(KEY, '1'); } catch (e) { /* приватный режим: спросим ещё раз */ } };
-  const grainURL = () => {
-    const c = document.createElement('canvas'); c.width = c.height = 220;
-    const x = c.getContext('2d'), img = x.createImageData(220, 220);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
-    x.putImageData(img, 0, 0); return c.toDataURL();
-  };
+  const grainURL = window.atlasGrainURL;
 
   // ================= намёк в финале =================
   let hintObs = null;
@@ -237,24 +232,40 @@
     // карта: тот же атлас, что на пути
     const svg = root.querySelector('.fk-map');
     svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    const terrain = el('svg', {class:'fk-map', preserveAspectRatio:'none'});
+    // One mask for both layers preserves the fade as the thread unwinds.
+    const mapLayer = document.createElement('div');
+    mapLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden';
+    svg.replaceWith(mapLayer);
+    mapLayer.append(terrain, svg);
     const defs = el('defs', {}, svg);
-    const hatch = el('pattern', { id: 'fkHatch', patternUnits: 'userSpaceOnUse', width: 4, height: 2.2 }, defs);
+    const hatch = el('pattern', { id: 'fkHatch', patternUnits: 'userSpaceOnUse', width: 4, height: 2.2 }, el('defs', {}, terrain));
     el('rect', { width: 4, height: 2.2, fill: '#D5E0E3' }, hatch);
     el('line', { x1: 0, y1: 1.1, x2: 4, y2: 1.1, stroke: '#7E97AB', 'stroke-width': .35 }, hatch);
     const fogG = el('radialGradient', { id: 'fkFog' }, defs);
     el('stop', { offset: 0, 'stop-color': '#F0F4F4', 'stop-opacity': .8 }, fogG);
     el('stop', { offset: .6, 'stop-color': '#F0F4F4', 'stop-opacity': .45 }, fogG);
     el('stop', { offset: 1, 'stop-color': '#F0F4F4', 'stop-opacity': 0 }, fogG);
-    el('rect', { class: 'water', x: -3000, y: -3000, width: M.w + 6000, height: M.h + 6000, fill: 'url(#fkHatch)' }, svg);
-    M.land.forEach((d) => el('path', { class: 'land', d }, svg));
-    el('path', { class: 'lake', d: M.lakes.join('') }, svg);
-    el('path', { class: 'grat', d: M.grat.join('') }, svg);
-    el('path', { class: 'region', d: M.regions.join('') }, svg);
-    el('path', { class: 'border-halo', d: M.borders.join('') }, svg);
-    el('path', { class: 'border', d: M.borders.join('') }, svg);
+    el('rect', { class: 'water', x: -3000, y: -3000, width: M.w + 6000, height: M.h + 6000, fill: 'url(#fkHatch)' }, terrain);
+    M.land.forEach((d) => el('path', { class: 'land', d }, terrain));
+    el('path', { class: 'lake', d: M.lakes.join('') }, terrain);
+  function groupedPaths(cls, paths) {
+    const groups = new Map();
+    for (const d of paths) {
+      const [x, y] = d.slice(1).split(/[ ,]/, 2).map(Number);
+      const key = Math.floor(x / 160) + ':' + Math.floor(y / 160);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(d);
+    }
+    for (const parts of groups.values()) el('path', { class: cls, d: parts.join('') }, terrain);
+  }
+  for (const d of M.grat) el('path', { class: 'grat', d }, terrain);
+  groupedPaths('region', M.regions);
+  el('path', { class: 'border-halo', d: M.borders.join('') }, terrain);
+  groupedPaths('border', M.borders);
     const rw = (r) => (r <= 3 ? 1.9 : r <= 5 ? 1.4 : r <= 7 ? 1.05 : .7), byRank = {};
     M.rivers.forEach((r) => { const k = rw(r.r); (byRank[k] = byRank[k] || []).push(r.d); });
-    Object.keys(byRank).forEach((k) => el('path', { class: 'river', d: byRank[k].join(''), 'stroke-width': k }, svg));
+    Object.keys(byRank).forEach((k) => el('path', { class: 'river', d: byRank[k].join(''), 'stroke-width': k }, terrain));
     // за пределами листа атласа — чистая бумага, как в обзоре карты
     const [px0, py0, px1, py1] = M.plate;
     el('path', { class: 'plate-mask', 'fill-rule': 'evenodd', d: `M-4000,-4000H${M.w + 4000}V${M.h + 4000}H-4000Z M${px0},${py0}V${py1}H${px1}V${py0}Z` }, svg);
@@ -301,7 +312,7 @@
     });
     const stopsGroup = stopsG;
 
-    ui = {
+    ui = { terrain, mapLayer,
       svg, neat, plate, stopsG: stopsGroup, reveal, thread, shadow, probe, ptAt, TOTAL, stopLen, stops, tails, ends,
       sky: root.querySelector('.fk-sky'), night: root.querySelector('.fk-night'), dark: root.querySelector('.fk-dark'),
       caption: root.querySelector('.fk-caption'), month: root.querySelector('.fk-month'), name: root.querySelector('.fk-name'),
@@ -321,6 +332,7 @@
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
 
   function layout() {
+    anchor = null;
     W = innerWidth; H = innerHeight;
     ui.ends.forEach(o=>{o.width=0;});
     sTour = Math.min(W, H * 0.75) / 300;
@@ -342,16 +354,47 @@
   }
   const camAtLen = (len) => { const p = ui.ptAt(clamp(len, 0, ui.TOTAL)); return { x: p.x, y: p.y + (H * 0.06) / sTour, s: sTour }; };
 
+  let anchor = null;
+  function moveTerrain(vw, vh, settle = false) {
+    const terrain = ui.terrain;
+    const pad = cam.s === sTour ? Math.min(224, Math.round(W * .52)) : 0;
+    const dx = anchor && (anchor.x - cam.x) * cam.s;
+    const dy = anchor && (anchor.y - cam.y) * cam.s;
+    if (!settle && anchor && anchor.s === cam.s && anchor.pad === pad &&
+        Math.abs(dx) <= pad && Math.abs(dy) <= pad) {
+      terrain.style.transform = `translate3d(${dx - pad}px,${dy - pad}px,0)`;
+      return;
+    }
+    const margin = pad / cam.s;
+    if (anchor?.pad !== pad) {
+      terrain.style.willChange = pad ? 'transform' : 'auto';
+      terrain.style.width = W + pad * 2 + 'px';
+      terrain.style.height = H + pad * 2 + 'px';
+    }
+    anchor = { ...cam, pad };
+    terrain.style.transform = pad ? `translate3d(${-pad}px,${-pad}px,0)` : 'none';
+    terrain.setAttribute('viewBox', `${cam.x - vw/2 - margin} ${cam.y - vh/2 - margin} ${vw + 2*margin} ${vh + 2*margin}`);
+  }
+  function settleTerrain() {
+    // По прибытии убираем дробный сдвиг слоя для резкости мелких деталей.
+    if (!anchor || !anchor.pad) return;
+    moveTerrain(W / cam.s, H / cam.s, true);
+  }
   function applyCam() {
     const vw = W / cam.s, vh = H / cam.s;
+    moveTerrain(vw, vh);
     ui.svg.setAttribute('viewBox', `${cam.x - vw / 2} ${cam.y - vh / 2} ${vw} ${vh}`);
+    const winding = root.classList.contains('is-winding');
+    if (ui.lastScale !== cam.s || ui.lastFrame !== frame.s || ui.winding !== winding) {
+      ui.lastScale = cam.s; ui.lastFrame = frame.s; ui.winding = winding;
     const tw = 2.6 / cam.s;
     ui.thread.style.strokeWidth = tw; ui.shadow.style.strokeWidth = tw;
-    ui.thread.style.strokeDasharray = root.classList.contains('is-winding') ? 'none' : `${7 / cam.s} ${3.6 / cam.s}`;
+    ui.thread.style.strokeDasharray = winding ? 'none' : `${7 / cam.s} ${3.6 / cam.s}`;
     ui.reveal.style.strokeWidth = 16 / cam.s;
     ui.plate.style.opacity = clamp((frame.s * 1.45 - cam.s) / (frame.s * .45), 0, 1);
     ui.neat.style.opacity = clamp((frame.s * 2.2 - cam.s) / (frame.s * 1.2), 0, 1); // рамка листа видна только на общем плане
     ui.stops.forEach((s) => { s.ring.setAttribute('r', 5.5 / cam.s); s.dot.setAttribute('r', 3.2 / cam.s); });
+    }
     for (const o of ui.ends) {
       const [sx, sy] = toScreen(o.e[0], o.e[1]);
       o.mk.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%)`;
@@ -588,8 +631,9 @@
   function reset() {
     fast = false;
     root.querySelector('.fk-speed')?.remove();
+    ui.lastScale = null;
     root.classList.remove('is-night','is-kept','is-winding');
-    st.ends=[1,1];ui.svg.style.maskImage='';
+    st.ends=[1,1];ui.mapLayer.style.maskImage='';
     st.eL = st.eR = ui.TOTAL; st.tail = 0; st.spread = 0;
     utils.set(ui.dark, { opacity: 0 }); utils.set(ui.night, { opacity: 0 });
     utils.set([ui.caption, ui.foot], { opacity: 0 }); ui.close.style.pointerEvents = '';ui.close.inert=false;
@@ -636,6 +680,7 @@
       await play(o, { l: to, duration: D(i === 0 ? 1200 : FOG(i) ? 1900 : 1100), ease: 'inOutSine', onUpdate: () => { if(!alive())return; Object.assign(cam, camAtLen(o.l)); applyCam(); } });
       if (!alive()) return;
       len = to; setCaption(i); pulse(i);
+      if (alive()) settleTerrain();
       await wait(D(i === STOPS.length - 1 ? 1200 : FOG(i) ? 900 : 520));
     }
     if(!alive())return;
@@ -690,7 +735,7 @@
     const zoom=()=>{
       if(!alive())return;
       const k=move.t;
-      ui.svg.style.maskImage=k<.96 ? 'linear-gradient(180deg, #000 50%, rgba(0,0,0,'+smooth((k-.55)/.41)+') 73%)' : '';
+      ui.mapLayer.style.maskImage=k<.96 ? 'linear-gradient(180deg, #000 50%, rgba(0,0,0,'+smooth((k-.55)/.41)+') 73%)' : '';
       cam.s=Math.exp(Math.log(initial.s)*(1-k)+Math.log(frame.s)*k);
       const mix=(1/initial.s-1/cam.s)/((1/initial.s-1/frame.s)||1);
       cam.x=initial.x+(frame.x-initial.x)*mix;
@@ -736,6 +781,7 @@
     const finishLetter=letterDone;letterDone=null;finishLetter?.();
     animate(root, { opacity: 0, duration: D(600), ease: 'inSine' }).then(() => {
       root.hidden = true; root.style.opacity = '';
+      ui.terrain.style.willChange = 'auto'; anchor = null;
 
       if (window.BGM) window.BGM.fadeIn(2500);
       const f = document.getElementById('finale');

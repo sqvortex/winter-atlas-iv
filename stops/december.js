@@ -15,7 +15,8 @@
   function rope(parent, cls) {
     const g = svgEl('g', { class: 'dec-rope' + (cls ? ' ' + cls : '') }, parent);
     const parts = ['shadow', 'base', 'ply', 'hi'].map((c) => svgEl('path', { class: 'dec-rope__' + c }, g));
-    return { g, set(d) { parts.forEach((p) => p.setAttribute('d', d)); } };
+    let lastPath;
+    return { g, set(d) { if (d === lastPath) return; lastPath = d; parts.forEach((p) => p.setAttribute('d', d)); } };
   }
   // провисание: парабола от A до B, середина опускается на sag (вниз, по гравитации), wind чуть сносит её вбок
   const hang = (ax, ay, bx, by, sag, wind = 0) => `M${f1(ax)} ${f1(ay)} Q${f1((ax + bx) / 2 + wind)} ${f1((ay + by) / 2 + sag * 2)} ${f1(bx)} ${f1(by)}`;
@@ -480,6 +481,8 @@
       return loopPts.map((p) => [c[0] + Math.cos(p.a) * p.r * (1 - tight), c[1] + Math.sin(p.a) * p.r * (1 - tight)]);
     }
     function stitchRow(sts, k, y, x0, x1) {
+      if (sts.lastK === k) return sts.lastTip;
+      sts.lastK = k;
       const x = x0 + (x1 - x0) * k, dir = Math.sign(x1 - x0);
       let gap = false;
       sts.forEach((t) => {
@@ -489,7 +492,8 @@
         if ((dir > 0 && x > t.e) || (dir < 0 && x < t.e)) { if ((dir > 0 ? x - t.e : t.e - x) < Math.abs(t.e - t.s) * .56) gap = true; }
         t.r.set(`M${f1(t.s)} ${f1(y)} Q${f1((t.s + e) / 2)} ${f1(y - 2.2)} ${f1(e)} ${f1(y)}`);
       });
-      return { x, gap };
+      sts.lastTip = { x, gap };
+      return sts.lastTip;
     }
     function render(now) {
       const t = now / 1000, g = G;

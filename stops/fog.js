@@ -12,17 +12,20 @@
     const ctx = cv.getContext('2d');
     const t1 = K.noiseCanvas(256, [222, 228, 232], 0.25, 0.6), t2 = K.noiseCanvas(256, [246, 248, 249], 0.35, 0.5);
     const p1 = ctx.createPattern(t1, 'repeat'), p2 = ctx.createPattern(t2, 'repeat');
-    const holes = document.createElement('canvas'), hx = holes.getContext('2d');
+    const holes = document.createElement('canvas'), hx = holes.getContext('2d', {willReadFrequently:true});
+    let hasMask = false, painted = false;
     let raf = 0, w = 0, h = 0, dpr = 1, alive = true;
     const st = { d: 0, edge: 1, glow: 0, gx: 0, gy: 0 };
     const size = () => {
       dpr = Math.min(devicePixelRatio || 1, 1.5); w = cv.clientWidth; h = cv.clientHeight;
+      hasMask = painted = false;
       cv.width = holes.width = Math.round(w * dpr); cv.height = holes.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     function frame(t) {
       if (!alive) return;
-      ctx.clearRect(0, 0, w, h);
+      if (painted) ctx.clearRect(0, 0, w, h);
+      painted = st.d > .005;
       if (st.d > 0.005) {
         const s = K.REDUCE ? 0 : t / 1000;
         ctx.globalAlpha = Math.min(1, st.d); ctx.fillStyle = 'rgb(206,213,219)'; ctx.fillRect(0, 0, w, h);
@@ -40,7 +43,7 @@
         }
         // свечение сквозь туман (её «привет»): плавный градиент каждый кадр, без ступеней
         if (st.glow > 0.01) { const g = ctx.createRadialGradient(st.gx, st.gy, 0, st.gx, st.gy, 130); [[0, 1], [0.3, 0.8], [0.6, 0.35], [1, 0]].forEach(([o, k]) => g.addColorStop(o, `rgba(0,0,0,${st.glow * k})`)); ctx.fillStyle = g; ctx.fillRect(st.gx - 130, st.gy - 130, 260, 260); }
-        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(holes, 0, 0); ctx.restore();
+        if (hasMask) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(holes, 0, 0); ctx.restore(); }
         ctx.globalCompositeOperation = 'source-over';
       }
       raf = requestAnimationFrame(frame);
@@ -49,9 +52,9 @@
     return {
       st, cv, holes: hx, size,
       to: (d, dur = 2500, ease = 'inOutSine') => animate(st, { d, duration: K.REDUCE ? 0 : dur, ease }),
-      dab(x, y, r, a) { const g = hx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.7, `rgba(0,0,0,${a * 0.8})`); g.addColorStop(1, 'rgba(0,0,0,0)'); hx.fillStyle = g; hx.fillRect(x - r, y - r, 2 * r, 2 * r); },
+      dab(x, y, r, a) { hasMask = true; const g = hx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.7, `rgba(0,0,0,${a * 0.8})`); g.addColorStop(1, 'rgba(0,0,0,0)'); hx.fillStyle = g; hx.fillRect(x - r, y - r, 2 * r, 2 * r); },
       // мягкое свечение: без ступеней, гаснет к краю плавно
-      glow(x, y, r, a) { const g = hx.createRadialGradient(x, y, 0, x, y, r); [[0, 1], [0.25, 0.85], [0.5, 0.5], [0.75, 0.18], [1, 0]].forEach(([o, k]) => g.addColorStop(o, `rgba(0,0,0,${a * k})`)); hx.fillStyle = g; hx.fillRect(x - r, y - r, 2 * r, 2 * r); },
+      glow(x, y, r, a) { hasMask = true; const g = hx.createRadialGradient(x, y, 0, x, y, r); [[0, 1], [0.25, 0.85], [0.5, 0.5], [0.75, 0.18], [1, 0]].forEach(([o, k]) => g.addColorStop(o, `rgba(0,0,0,${a * k})`)); hx.fillStyle = g; hx.fillRect(x - r, y - r, 2 * r, 2 * r); },
       cleared() { const d = hx.getImageData(0, 0, holes.width, holes.height).data; let c = 0, n = 0; for (let i = 3; i < d.length; i += 4 * 97) { n++; if (d[i] > 150) c++; } return c / n; },
       stop() { alive = false; cancelAnimationFrame(raf); },
     };

@@ -24,26 +24,25 @@
     }
     x.putImageData(img, 0, 0); return c;
   }
-  function grainURL() {
-    const c = document.createElement('canvas'); c.width = c.height = 220;
-    const x = c.getContext('2d'), img = x.createImageData(220, 220);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
-    x.putImageData(img, 0, 0); return c.toDataURL();
-  }
+  const grainURL = window.atlasGrainURL;
 
   // ---------- снегопад ----------
   function Snow(canvas) {
     const ctx = canvas.getContext('2d'); let W, H, dpr, flakes = [], raf = 0, target = 0, density = 0, tint = 'rgba(255,255,255,';
     const resize = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * dpr; canvas.height = H * dpr; };
     const make = () => ({ x: Math.random() * W, y: Math.random() * H - H, z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.28 });
+    let last = 0, disposed = false;
     function frame(t) {
-      density += (target - density) * 0.04;
+      // Preserve 60 Hz speeds on ProMotion and after a suspended tab.
+      const dt = last ? Math.min(3, (t-last)*.06) : 1;
+      last = t;
+      density += (target - density) * (1 - .96 ** dt);
       const want = Math.round(density * 160);
       while (flakes.length < want) flakes.push(make());
       if (flakes.length > want) flakes.length = want;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       for (const f of flakes) {
-        f.y += (0.35 + f.z * 1.1); f.x += Math.sin(t / 1400 + f.ph) * 0.35 * f.z + 0.25;
+        f.y += (0.35 + f.z * 1.1)*dt; f.x += (Math.sin(t / 1400 + f.ph) * 0.35 * f.z + 0.25)*dt;
         if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
         if (f.x > W + 6) f.x = -6;
         ctx.fillStyle = tint + (0.35 + f.z * 0.55) + ')';
@@ -53,8 +52,8 @@
     }
     addEventListener('resize', resize); resize();
     return {
-      set(d, ink) { target = REDUCE ? 0 : d; tint = ink ? 'rgba(154,167,180,' : 'rgba(255,255,255,'; if (!raf && target > 0) raf = requestAnimationFrame(frame); },
-      stop() { target = 0; density = 0; flakes = []; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, canvas.width, canvas.height); },
+      set(d, ink) { if (disposed) return; if (!raf) last = 0; target = REDUCE ? 0 : d; tint = ink ? 'rgba(154,167,180,' : 'rgba(255,255,255,'; if (!raf && target > 0) raf = requestAnimationFrame(frame); },
+      stop() { disposed = true; removeEventListener('resize', resize); target = 0; density = 0; flakes = []; cancelAnimationFrame(raf); raf = 0; canvas.width = canvas.height = 1; },
     };
   }
 
@@ -64,7 +63,7 @@
   function releaseClips(container) {
     for (const node of container.querySelectorAll('.voice,video')) {
       const clip = clipByVoice.get(node) || (node.tagName === 'VIDEO' ? node : null);
-      if (!clip || (!clip.currentSrc && !clip.hasAttribute('src'))) continue;
+      if (!clip) continue;
       clip.pause();
       // load() может отменить ещё не отправленное событие pause.
       window.BGM?.duck(false, clip);
@@ -88,12 +87,13 @@
     audio.append(s1, s2);
     clipByVoice.set(el, audio);
     const spans = [...el.querySelectorAll('.voice__sub span')], prog = el.querySelector('.voice__prog'), icon = el.querySelector('.voice__icon');
-    let raf = 0;
+    let raf = 0, said = 0;
     const PLAY = 'M18.5 14.5v17l13-8.5z', PAUSE = 'M17 15h4v16h-4zM25 15h4v16h-4z';
     const tick = () => {
       const t = audio.currentTime, d = audio.duration || dur;
       prog.setAttribute('stroke-dashoffset', C * (1 - Math.min(1, t / d)));
-      spans.forEach((s, i) => s.classList.toggle('is-said', t >= words[i][1] - 0.05));
+      while (said && t < words[said-1][1] - .05) spans[--said].classList.remove('is-said');
+      while (said < spans.length && t >= words[said][1] - .05) spans[said++].classList.add('is-said');
       if (!audio.paused) raf = requestAnimationFrame(tick);
     };
     const api = {
@@ -103,7 +103,7 @@
         audio.play().then(() => {
         if (audio.paused) return;
         el.querySelector('.media-error')?.remove();
-        icon.setAttribute('d', PAUSE); tick();
+        icon.setAttribute('d', PAUSE); cancelAnimationFrame(raf); tick();
       }).catch(err => {
         if (err.name === 'AbortError' || !el.isConnected) return;
         unavailable();
@@ -138,7 +138,7 @@
       icon.setAttribute('d', PLAY);
       if (!el.querySelector('.media-error')) toggle.setAttribute('aria-label',audio.ended ? 'Слушать ещё раз' : 'Продолжить голосовое');
     });
-    audio.addEventListener('ended', () => { icon.setAttribute('d', PLAY); spans.forEach((s) => s.classList.add('is-said')); prog.setAttribute('stroke-dashoffset', 0); if (playing === api) playing = null; api.onEnd && api.onEnd(); });
+    audio.addEventListener('ended', () => { icon.setAttribute('d', PLAY); said = spans.length; spans.forEach((s) => s.classList.add('is-said')); prog.setAttribute('stroke-dashoffset', 0); if (playing === api) playing = null; api.onEnd && api.onEnd(); });
     el.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); audio.paused ? api.play() : api.pause(); });
     return api;
   }
@@ -257,6 +257,9 @@
     // быстрый перекрас только на время смены: свой медленный рассвет сцена делает уже обычным темпом
     const show = () => { if (sh.closed) return; clearTimeout(r._swapT); r.classList.remove('is-swap'); el.classList.add('is-active');
       window.seasonPage(r, el, sh.pageIndex);
+      // Prepare only the first recording on the active page.
+      const clip = clipByVoice.get(el.querySelector('.voice'));
+      if (clip && !document.hidden && !navigator.connection?.saveData) clip.preload = 'metadata';
       reading(sh, el); animate(el, { opacity: [0, 1], duration: REDUCE ? 0 : 700, ease: 'outCubic' }); cur.enter && cur.enter(); };
     const fast = () => { r.classList.add('is-swap'); clearTimeout(r._swapT); r._swapT = setTimeout(() => r.classList.remove('is-swap'), REDUCE ? 0 : 700); };
     if (!prevEl) { look(sh, cur); show(); return; }

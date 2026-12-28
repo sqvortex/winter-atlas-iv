@@ -47,12 +47,7 @@
   const fmtN = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
 
   const el = (t, a, p) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (p) p.appendChild(n); return n; };
-  const grainURL = () => {
-    const c = document.createElement('canvas'); c.width = c.height = 220;
-    const x = c.getContext('2d'), img = x.createImageData(220, 220);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 200 + Math.random() * 55; img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v + 4; img.data[i + 3] = 26; }
-    x.putImageData(img, 0, 0); return c.toDataURL();
-  };
+  const grainURL = window.atlasGrainURL;
 
   let root = null, ui = null;
 
@@ -92,6 +87,9 @@
     const g = grainURL();
     root.querySelectorAll('.fn-grain').forEach((n) => { n.style.backgroundImage = `url(${g})`; });
 
+    // The full countdown SVG is only visible before midnight.
+    const dial = isNight() ? {} : buildDial();
+    function buildDial() {
     const svg = root.querySelector('.fn-sky svg');
     const R = 190;
     const ringMarks = el('g',{class:'sky-dial'},svg);
@@ -187,10 +185,12 @@
     const placeNeedle = (x, y, r) => needle.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r}) scale(.62)`);
     placeNeedle(NEEDLE_REST.x, NEEDLE_REST.y, NEEDLE_REST.r);
 
+    return { baste, stitches, edge, knot, ring, hit, tail, needle, placeNeedle, NEEDLE_REST, segs, mstars, glow };
+    }
     ui = {
       h: root.querySelector('#fnH'), sub: root.querySelector('.fn-sub'), foot: root.querySelector('.fn-foot'),
       snowCv: root.querySelector('.fn-snow'), letter: root.querySelector('.fn-letter'), veil: root.querySelector('.fn-veil'), sheet: root.querySelector('.fn-sheet'),
-      baste, stitches, edge, knot, ring, hit, tail, needle, placeNeedle, NEEDLE_REST, segs, mstars, glow,
+      ...dial,
       bridge: root.querySelector('.fn-bridge'), bcards: root.querySelector('.fn-bcards'), bdots: [...root.querySelectorAll('.fn-bdots li')],
       page: root.querySelector('.fn-page'), sky: root.querySelector('.fn-sky'),
     };
@@ -423,7 +423,7 @@
     animate(parts, { opacity: [0, 1], translateY: [14, 0], duration: REDUCE ? 0 : 700, delay: (_, i) => (REDUCE ? 0 : 260 + i * 120), ease: 'outCubic' });
     if (!f.t) {
       const num = c.querySelector('.fn-bnum'), o = { v: 0 };
-      animate(o, { v: f.n, duration: REDUCE ? 0 : 1300, delay: REDUCE ? 0 : 380, ease: 'outQuart', onUpdate: () => { num.textContent = fmtN(o.v); } });
+      animate(o, { v: f.n, duration: REDUCE ? 0 : 1300, delay: REDUCE ? 0 : 380, ease: 'outQuart', onUpdate: () => { const value = fmtN(o.v); if (num.textContent !== value) num.textContent = value; } });
     }
     bridgeT = setTimeout(() => nextFact(false), readingMs[bridgeAt]);
   }
@@ -473,6 +473,8 @@
   }
   let bridgeSeen = false;
   function close() {
+    if (!root || root.hidden || root.dataset.departing) return;
+    root.dataset.departing = '1';
     window.BGM?.release(root);
     clearInterval(timer); timer = 0;
     ++generation; movie?.pause(true);
@@ -482,6 +484,7 @@
     animate(root, { opacity: 0, duration: REDUCE ? 0 : 500, ease: 'inSine' }).then(() => {
       root.hidden = true; snow(false);
       movie?.destroy(); movie = picture = layers = null;
+      root.querySelector('.iv-start').onclick = root.querySelector('.iv-again').onclick = null;
       root.classList.remove('iv');
       ui.foot.replaceChildren();
       restorePage(); ui.sheet.style.transform = ''; ui.veil.style.opacity = 0;
