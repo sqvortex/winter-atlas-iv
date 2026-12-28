@@ -66,13 +66,6 @@
 .jan-arrival .stop__steps li::after { border-color: #9c3449; }
 .jan-arrival .stop__snow { opacity: .42; mask-image: linear-gradient(#000 12%, transparent calc(var(--ja-hero) + 60px)); }
 .jan-arrival .stop__grain { opacity: .78; background-size: 155px; }
-.stop.jan-arrival .btn-next {
-  min-width: 132px;
-  background: linear-gradient(130deg, #772335, #561624);
-  color: #fff1dc;
-  font: 400 20px/1 var(--serif);
-  box-shadow: 0 4px 14px #4e1b2926;
-}
 .ja {
   position: absolute;
   z-index: 5;
