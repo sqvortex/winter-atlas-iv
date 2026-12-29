@@ -12,6 +12,28 @@
   'use strict';
   const FORCE = /[?&]intro(=|&|$)/.test(location.search);
   const TEST = /[?&]star=/.test(location.search);
+  const STAMP_W = Math.min(46, Math.round(innerWidth * .105)), STAMP_H = Math.round(STAMP_W * 1.22);
+  function stampSpot() {
+    const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
+    return { x: 18 + STAMP_W / 2, y: safe + 16 + STAMP_H / 2 };      // левый верхний угол: справа кнопка музыки
+  }
+  function makeStamp() {
+    const n = document.createElement('div');
+    n.className = 'atlas-stamp'; n.setAttribute('aria-hidden', 'true');
+    n.innerHTML = Postmark.stamp(12);
+    return n;
+  }
+  function placeStamp(spot) {
+    const stamp = makeStamp();
+    stamp.style.left = `${(spot.x - STAMP_W / 2).toFixed(1)}px`; stamp.style.top = `${(spot.y - STAMP_H / 2).toFixed(1)}px`;
+    stamp.style.width = `${STAMP_W}px`; stamp.style.height = `${STAMP_H}px`;
+    (document.getElementById('app') || document.body).appendChild(stamp);
+    return stamp;
+  }
+  if (AtlasProgress.resume) {
+    window.LOCK_GATE.then(() => placeStamp(stampSpot()));
+    return;
+  }
   if (TEST || (!document.getElementById('lock') && !FORCE)) return;
 
   const { animate, utils } = anime;
@@ -459,23 +481,11 @@
   // ---------- «В путь»: письмо уезжает в конверт, конверт становится маркой в углу титула ----------
   // Matched cut без наплыва: лист атласа под письмом тот же, что у титула; уходят только сетка и рамка,
   // а сам конверт уменьшается и ложится маркой в левый верхний угол листа карты.
-  const STAMP_W = Math.min(46, Math.round(innerWidth * .105)), STAMP_H = Math.round(STAMP_W * 1.22);
-  function stampSpot() {
-    const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
-    return { x: 18 + STAMP_W / 2, y: safe + 16 + STAMP_H / 2 };      // левый верхний угол: справа кнопка музыки
-  }
-  function makeStamp() {
-    const n = document.createElement('div');
-    n.className = 'atlas-stamp'; n.setAttribute('aria-hidden', 'true');
-    n.innerHTML = Postmark.stamp(12);
-    return n;
-  }
   go.addEventListener('click', async () => {
     if (phase !== 'card') return;
     phase = 'leaving';
     if (introVoice) introVoice.pause();
     animate(go, { opacity: 0, scale: .96, duration: D(300) });
-    remember();
     gateResolve();
     if (window.GUIDE) window.GUIDE.adopt(knotPos);
     root.classList.add('is-moving');
@@ -508,12 +518,10 @@
     animate(root, { backgroundColor: ['rgba(238,242,241,1)', 'rgba(238,242,241,0)'], duration: D(900), delay: D(150), ease: 'inOutSine' });
     await play(wrapEl, { translateX: spot.x - cx, translateY: spot.y - cy, scale: sc, rotate: 5, duration: D(1150), ease: 'inOutCubic' });
     // 4) на месте конверта — марка: она остаётся на титуле
-    const stamp = makeStamp();
-    stamp.style.left = `${(spot.x - STAMP_W / 2).toFixed(1)}px`; stamp.style.top = `${(spot.y - STAMP_H / 2).toFixed(1)}px`;
-    stamp.style.width = `${STAMP_W}px`; stamp.style.height = `${STAMP_H}px`;
-    (document.getElementById('app') || document.body).appendChild(stamp);
+    const stamp = placeStamp(spot);
     animate(stamp, { opacity: [0, 1], scale: [1.18, 1], rotate: [5, 4], duration: D(420), ease: 'outCubic' });
     await play(wrapEl, { opacity: 0, duration: D(320), ease: 'inQuad' });
+    AtlasProgress.intro();
     alive = false;
     removeEventListener('resize', onIntroResize);
     root.remove();
@@ -526,7 +534,6 @@
     return alive ? lastKnot.slice() : [lastKnot[0], -80];
   }
   window.INTRO = { knot: knotPos, wrap, claim: () => { claimed = true; } };
-  const remember = () => { try { localStorage.setItem('liza.intro', '1'); } catch (e) { /* не страшно */ } };
 
   // ---------- старт ----------
   utils.set([head, prompt, hint, coords], { opacity: 0 });

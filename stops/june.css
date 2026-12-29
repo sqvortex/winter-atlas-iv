@@ -189,3 +189,5 @@
   .june .stop__foot { padding-bottom: calc(var(--safe-b) + 7px); }
   .jun-windows, .jun-prints { max-width: 280px; }
 }
+
+.jun-print.restored img, .jun-mc .jun-stitch path.restored { animation: none !important; }

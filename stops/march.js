@@ -120,7 +120,9 @@
     });
     function applaud(){
       if(dead||mode!=='ready')return;
-      mode='reply';rec.pause();K.haptic();
+      mode='reply';
+      AtlasProgress.earn('applause');
+      rec.pause();K.haptic();
       el.classList.add('mt-applause');
       rec.el.hidden=true;reply.el.hidden=false;
       action.classList.remove('mt-ready');

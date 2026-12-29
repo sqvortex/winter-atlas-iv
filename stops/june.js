@@ -91,7 +91,11 @@
       };
       img.onerror = () => { button.classList.add('retry'); update(); };
       img.onload = () => { button.classList.remove('retry'); update(); };
-      if (home && i === 0) button.classList.add('developed');
+      const id = leaf.album + number;
+      if ((home && i === 0) || AtlasProgress.has(id)) {
+        button.classList.add('developed', 'restored');
+        if (!home) stitches[i].classList.add('draw', 'restored');
+      }
       update();
       img.src = src;
       button.addEventListener('click', () => {
@@ -101,17 +105,22 @@
           Moments.album(el, shown, cards[i]);
           return;
         }
+        AtlasProgress.earn(id);
         button.classList.add('developed');
         update();
         if (!home) stitches[i].classList.add('draw');
-        const count = group.querySelectorAll('.developed').length;
-        hint.textContent = count === cards.length
-          ? 'Все снимки проявились. Коснись любого, чтобы увеличить.'
-          : `Проявлено ${count} из ${cards.length}. Ещё одно касание увеличит снимок.`;
+        updateHint();
       });
       group.insertBefore(button, group.lastElementChild);
       return { button, title, src };
     });
+    function updateHint() {
+      const count = group.querySelectorAll('.developed').length;
+      hint.textContent = count === cards.length
+        ? 'Все снимки проявились. Коснись любого, чтобы увеличить.'
+        : `Проявлено ${count} из ${cards.length}. Ещё одно касание увеличит снимок.`;
+    }
+    if (leaf.pictures.some(n => AtlasProgress.has(leaf.album + n))) updateHint();
   }
 
   function scene(leaf) {

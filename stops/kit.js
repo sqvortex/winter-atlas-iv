@@ -328,7 +328,7 @@
     sh.advance = () => {
       if (sh.closed) return;
       if (idx < scenes.length - 1) go(idx + 1);
-      else { sh.done = true; sh.close(); }
+      else { sh.done = true; AtlasProgress.complete(); sh.close(); }
     };
     sh.next.addEventListener('click', () => {
       if (sh.closed || !sh.next.classList.contains('is-on')) return;

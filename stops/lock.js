@@ -3,8 +3,6 @@
    по стеклу стекают капли, стрелка с усилием дёргается ближе к Нижнему. Ошибка или стёртая буква —
    стекло снова подмерзает. На слове лёд сходит совсем, стрелка встаёт точно на её город,
    и от Минска к нему прошивается красная нить. Иней рисуется один раз в canvas, анимируется только порог таяния.
-   Слово — «котёнок» (через ё). «котенок» тоже открывает, но сначала над «е» дошиваются точки.
-   В коде лежат только хэши слова и его начал. ?lock в адресе — показать вход ещё раз (для проверки).
    Анимации: anime.js v4. Карта ждёт window.LOCK_GATE и запускает свой титул после входа. */
 (() => {
   'use strict';
@@ -12,8 +10,6 @@
   const stagger = anime.stagger || utils.stagger;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
-  const KEY = 'liza.unlocked';
-  const FORCE = /[?&]lock(=|&|$)/.test(location.search);
   const HASH_YO = 8535162144377153;   // через ё
   const HASH_E = 3466269805754862;    // через е
   // хэши начал слова (е и ё — одна буква): 1, 2, … 7 букв
@@ -22,9 +18,7 @@
   let release;
   window.LOCK_GATE = new Promise((r) => { release = r; });
   const lock = document.getElementById('lock');
-  const remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
-  const remember = () => { try { localStorage.setItem(KEY, '1'); } catch (e) { /* приватный режим: спросим в следующий раз */ } };
-  if (!lock || (remembered() && !FORCE)) { if (lock) lock.remove(); release(); return; }
+  if (!lock) { release(); return; }
   document.documentElement.classList.remove('unlocked');
 
   // ---------- утилиты ----------
@@ -577,7 +571,6 @@
 
   async function success(viaE) {
     input.blur(); utils.set(caret, { opacity: 0 });
-    remember();
     animate(btn, { opacity: 0, duration: D(300) });
     if (!viaE) setMsg('');
     clearInterval(wander); idle = false;
@@ -610,7 +603,7 @@
     animate(pulse, { r: [5, R * 0.3], opacity: [0.9, 0], duration: D(1200), ease: 'outCubic' });
     await wait(viaE ? 1300 : 1100);
     // одна нить (stops/thread.js): из Нижнего на компасе выходит игла и уводит нить в нитку конверта
-    sewOut();
+    if (!AtlasProgress.resume) sewOut();
     phase = 'open';
     lock.classList.add('is-open');
     // сначала уходит компас: сжимается в её город, откуда вышла игла; только потом растворяется лист и виден конверт

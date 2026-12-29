@@ -138,6 +138,7 @@
         fold.classList.remove('is-unfolding');
         fold.inert = false;
         unfold.setAttribute('aria-expanded', 'true');
+        AtlasProgress.earn('letter');
         unfold.textContent = 'Письмо развёрнуто';
         sh.showNext();
       };

@@ -156,7 +156,9 @@
       if(!K.REDUCE) for(let i=0;i<14;i++) sparks.push({x:fx,y:fy-8,vx:(Math.random()-.5)*4,vy:-Math.random()*4,l:1});
     }
     function finish() {
-      if (done) return; done = true; root.classList.add('is-done'); sh.snow.set(0.25, false);
+      if (done) return; done = true; root.classList.add('is-done');
+      AtlasProgress.earn('ember');
+      sh.snow.set(0.25, false);
       animate(el.querySelector('.jm__head'), { opacity: 0, duration: K.REDUCE ? 0 : 1200, ease: 'inOutSine' });
       ember.hidden = true; hint.hidden = true; auto = false;
       if(msgShown) animate(msgEl,{opacity:0,duration:K.REDUCE?0:280,delay:K.REDUCE?0:820});

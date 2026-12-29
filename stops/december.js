@@ -121,6 +121,7 @@
     document.addEventListener('keydown', onKey);
     function doSend() {
       if (sent || n < MSG.length) return; sent = true;
+      AtlasProgress.earn('sent');
       stopHold(); if (pulse) pulse.pause();
       document.removeEventListener('keydown', onKey);
       animate(kb, { translateY: [0, kb.offsetHeight + 20], opacity: [1, 0], duration: K.REDUCE ? 0 : 500, ease: 'inCubic' });

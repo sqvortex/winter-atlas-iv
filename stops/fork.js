@@ -10,7 +10,7 @@
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
   const M = window.MAP;
-  const KEY = 'liza.fork';
+  let unlocked = false; // только до перезагрузки страницы
   const HASH = 4687159810566382;
 
   // ---------- утилиты ----------
@@ -30,8 +30,6 @@
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   };
   const isWord = (v) => cyrb53(norm(v)) === HASH;
-  const remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
-  const remember = () => { try { localStorage.setItem(KEY, '1'); } catch (e) { /* приватный режим: спросим ещё раз */ } };
   const grainURL = window.atlasGrainURL;
 
   // ================= намёк в финале =================
@@ -39,7 +37,7 @@
   function attach(foot, letter) {
     if (hintObs) { hintObs.disconnect(); hintObs = null; }
     if (!foot) return;
-    if (remembered() || !letter) { buildHint(foot); return; }
+    if (unlocked || !letter) { buildHint(foot); return; }
     // строка появляется, только когда новогоднее письмо прочитано и закрыто
     let wasOpen = letter.classList.contains('is-open');
     hintObs = new MutationObserver(() => {
@@ -60,7 +58,7 @@
     if (foot.querySelector('.fk-hint')) return;
     const box = document.createElement('div');
     box.className = 'fk-hint';
-    if (remembered()) {
+    if (unlocked) {
       box.innerHTML = '<p class="fk-hint-line">Это ещё не конец пути</p><button class="fn-btn fk-again" type="button">Следующая глава</button>';
       foot.appendChild(box); grow(box);
       box.querySelector('.fk-again').addEventListener('click', () => open());
@@ -128,7 +126,7 @@
       busy = true; input.readOnly = true; input.blur();
       if (!await loadChapter()) { input.readOnly = false; busy = false; return; }
       caret.remove();
-      remember();
+      unlocked = true;
       // шов распарывается от середины, слово поднимается
       await play(sts, { opacity: 0, translateY: -5, rotate: () => utils.random(-30, 30), duration: D(420), delay: stagger(D(45), { from: 'center' }), ease: 'inQuad' });
       animate(word, { opacity: 0, translateY: -10, duration: D(500), ease: 'inQuad' });

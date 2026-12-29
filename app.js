@@ -410,6 +410,12 @@
   // игла снова выходит из карты: растёт из прокола у нити.
   // Картуш появляется только теперь, когда лист остановки уже ушёл (раньше он проступал сквозь текст сцены).
   // Остановка пройдена до конца — нить сразу ведёт к следующей, без паузы на пустой карте.
+  function markComplete(completed) {
+    const {mk,ml}=stopMk[completed];
+    MemoryAtlas.stitch(completed,mk.n,knotsEl.children[completed].querySelector('button'));
+    ml.n.classList.add('is-stitched');
+    ml.n.style.setProperty('--pin-shift',(ml.y<mk.y?-11:11)+'px');
+  }
   function needleBack(done) {
     app.inert = false;
     if (done !== true && !btnOpen.hidden) btnOpen.focus({preventScroll:true});
@@ -420,10 +426,7 @@
     animate(cardEl, { opacity: 1, translateY: 0, duration: REDUCE ? 0 : 450, ease: 'outCubic' });
     if(done===true && mode==='travel' && current>=0 && current<STOPS.length) {
       const completed=current;
-      const {mk,ml}=stopMk[completed];
-      MemoryAtlas.stitch(completed,mk.n,knotsEl.children[completed].querySelector('button'));
-      ml.n.classList.add('is-stitched');
-      ml.n.style.setProperty('--pin-shift',(ml.y<mk.y?-11:11)+'px');
+      markComplete(completed);
       departureTimer = setTimeout(()=>{
         if(current===completed && mode==='travel' && !opening && !document.querySelector('.stop')) go(completed+1, completed===FOG);
       }, REDUCE?0:570);
@@ -449,6 +452,7 @@
     needle.classList.toggle('is-silent', len >= stopLen[FOG] && (len < stopLen[SEPTEMBER] || (!replied && len === stopLen[SEPTEMBER])));
   }
   function onReply() {
+    AtlasProgress.earn('reply');
     replied = true;
     tintNeedle(state.len);
     stopMk[SEPTEMBER].mk.n.classList.remove('is-fog');
@@ -607,14 +611,14 @@
   // ---------- переходы между остановками ----------
   let moving = null;
   let cardMotion;
-  function updateCard(i) {
+  function updateCard(i, instant = false) {
     const s = STOPS[i];
     $('#postmark').innerHTML = Postmark.stamp(i);
     const chapters = STOPS.filter(stop => !stop.skip);
     cardMonth.textContent = s.month; cardName.textContent = s.name;
     cardCount.textContent = `Остановка ${chapters.indexOf(s) + 1} из ${chapters.length}`;
     cardTop = cardEl.offsetTop;
-    if(!REDUCE) {
+    if(!REDUCE && !instant) {
       cardMotion?.cancel();
       cardMotion=cardName.animate([{opacity:.25,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:340,easing:'ease-out'});
     }
@@ -650,7 +654,7 @@
     labelsEl.classList.remove('in-silence');
   }
   function go(i, continueStory = false) {
-    if(opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
+    if(mode !== 'travel' || opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
     if (cameraFlight && !cameraFlight.completed) cameraFlight.complete();
     if (i >= STOPS.length && window.FINALE) {
       if (current < STOPS.length) goFinale();
@@ -686,6 +690,7 @@
         if (crossing) calendarDay(50 + Math.floor(30 * (o.len - from) / dist));
       },
       onComplete: () => {
+        AtlasProgress.arrive(i);
         moving = null; settleTerrain(); pulse(i);
         if (!crossing || opening) return;
         calendarDay(80);
@@ -700,6 +705,14 @@
   }
 
   // финал: нить дошивается от ноября до Минска (её приезд), дальше — небо со звездой (stops/finale.js)
+  function finaleCard() {
+    $('#postmark').innerHTML = Postmark.stamp(12);
+    cardMonth.textContent = '1 января 2027'; cardName.textContent = 'Минск'; cardCount.textContent = 'Финал';
+    btnPrev.disabled = false; btnNext.disabled = false;
+    btnOpen.hidden = false; btnOpen.textContent = 'Открыть небо';
+    [...knotsEl.children].forEach((li) => { li.classList.add('is-passed'); li.classList.remove('is-current'); });
+    stopMk.forEach((m) => m.mk.n.classList.remove('is-current'));
+  }
   function goFinale() {
     clearTimeout(departureTimer);
     dismissCalendar();
@@ -717,12 +730,8 @@
       onComplete: () => {
         moving = null;
         settleTerrain();
-        $('#postmark').innerHTML = Postmark.stamp(12);
-        cardMonth.textContent = '1 января 2027'; cardName.textContent = 'Минск'; cardCount.textContent = 'Финал';
-        btnPrev.disabled = false; btnNext.disabled = false;
-        btnOpen.hidden = false; btnOpen.textContent = 'Открыть небо';
-        [...knotsEl.children].forEach((li) => { li.classList.add('is-passed'); li.classList.remove('is-current'); });
-        stopMk.forEach((m) => m.mk.n.classList.remove('is-current'));
+        AtlasProgress.arrive(current);
+        finaleCard();
         animate(cardName, { opacity: [0, 1], translateY: [8, 0], duration: 420, ease: 'outCubic' });
         animate([cardMonth, cardCount], { opacity: 1, duration: 300 });
         setTimeout(() => { if (mode === "travel" && current === STOPS.length && !document.querySelector('#finale:not([hidden])')) openFinale(); }, REDUCE ? 0 : 700);
@@ -732,10 +741,11 @@
   }
 
   // ---------- режимы ----------
-  function showOverviewUI(show) {
+  function showOverviewUI(show, instant = false) {
     const intro = document.querySelector('.intro'), legend = document.querySelector('.legend');
     const travel = [document.querySelector('.card'), document.querySelector('.hud'), btnOverview];
-    if (REDUCE) {
+    legend.inert = !show;
+    if (REDUCE || instant) {
       utils.set(travel,{opacity:show?0:1,translateY:0});
       utils.set([intro,legend],{opacity:show?1:0,translateY:0});
       return;
@@ -749,10 +759,57 @@
     }
   }
 
+  // Восстановление не вызывает go(): нет перелётов, календаря и автозапуска сцен.
+  let resumePending = AtlasProgress.resume;
+  function offerResume() {
+    const stop = STOPS[AtlasProgress.last];
+    const label = document.createElement('p');
+    label.className = 'resume-label';
+    label.textContent = stop ? stop.month + ' · ' + stop.name : 'Финал · Минск';
+    const restart = document.createElement('button');
+    restart.type = 'button';
+    restart.className = 'restart';
+    restart.textContent = 'Начать заново';
+    restart.onclick = () => {
+      if (!confirm('Начать заново? Прогресс и настройки звука этого подарка будут удалены.')) return;
+      if (AtlasProgress.reset()) location.reload();
+      else alert('Не удалось удалить сохранение в этом браузере.');
+    };
+    btnStart.textContent = 'Продолжить путь';
+    btnStart.before(label);
+    btnStart.after(restart);
+    legend.classList.add('returning');
+  }
+  function restoreMap() {
+    resumePending = false;
+    legend.querySelector('.resume-label').remove();
+    legend.querySelector('.restart').remove();
+    legend.classList.remove('returning');
+    current = AtlasProgress.last;
+    const len = current === STOPS.length ? TOTAL : stopLen[current];
+    app.classList.add('restoring');
+    showOverviewUI(false, true);
+    for (const i of AtlasProgress.completed) markComplete(i);
+    if (AtlasProgress.has('reply')) onReply();
+    MemoryAtlas.season(app, current);
+    fog.density = fogTarget(current);
+    if (current === STOPS.length) finaleCard();
+    else updateCard(current, true);
+    // Снятие временного класса не должно запускать анимации уже вставленных значков.
+    for (const icon of app.querySelectorAll('.memory-pin, #postmark > svg')) icon.style.animation = 'none';
+    needle.style.opacity = 1;
+    setLen(len);
+    Object.assign(cam, camAtLen(len));
+    applyCam();
+    settleTerrain();
+    btnOpen.focus({preventScroll:true});
+    requestAnimationFrame(() => app.classList.remove('restoring'));
+  }
   function startTravel() {
     if (mode === 'travel') return;
     mode = 'travel'; app.classList.remove('is-overview'); app.classList.add('is-travel');
     stopMk.forEach(({mk})=>{mk.n.tabIndex=0;});
+    if (resumePending) return restoreMap();
     showOverviewUI(false);
     animate(needle, { opacity: 1, duration: REDUCE?0:500, delay: REDUCE?0:700 });
     const resumeTo = current < 0 ? 0 : current;
@@ -781,7 +838,16 @@
   // перед полётом игла (stops/guide.js) выходит из кнопки и протыкает Нижний Новгород
   let starting = false;
   // 07.12: пока титул проявляется, невидимую кнопку не нажать: путь начинается только с экрана «1 077 км — Начать путь»
-  const begin = () => { if (starting || mode === 'travel' || +getComputedStyle(btnStart).opacity < 0.9 || document.getElementById('intro')) return; starting = true; (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => { starting = false; startTravel(); }); };
+  const begin = () => {
+    if (starting || mode === 'travel' || +getComputedStyle(btnStart).opacity < 0.9 ||
+        document.querySelector('#lock:not(.is-open), #intro')) return;
+    if (resumePending) return startTravel();
+    starting = true;
+    (window.GUIDE ? window.GUIDE.sew() : Promise.resolve()).then(() => {
+      starting = false;
+      startTravel();
+    });
+  };
   btnStart.addEventListener('click', begin);
   btnOpen.addEventListener('click', () => {
     if(opening || mode !== 'travel') return;
@@ -813,6 +879,7 @@
     if (opening) return;
     // complete() синхронно вызывает обработчик прибытия. Блокируем открытие до возврата на карту.
     opening=true;
+    AtlasProgress.arrive(i);
     clearTimeout(departureTimer);
     moving?.complete();
     dismissCalendar();
@@ -977,7 +1044,8 @@
     .add(endMk[CONFIG.from === 'minsk' ? 1 : 0].n, { scale: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, 3300)
     .add(btnStart, { opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 600 }, 3500);
   (window.LOCK_GATE || Promise.resolve()).then(() => {
-    if (!REDUCE) { tl.play(); return; }
+    if (resumePending) offerResume();
+    else if (!REDUCE) { tl.play(); return; }
     utils.set([intro, legend, btnStart], { opacity:1, translateY:0 });
     utils.set(endMk.map(m=>m.n), {scale:1});
     kmCount.textContent = fmt(CONFIG.totalKm);

@@ -187,7 +187,9 @@
     }
     function revealStreet(){
       if(phase!==0||dead)return;
-      phase=1;touch=null;frame.classList.remove('aw-held');
+      phase=1;touch=null;
+      AtlasProgress.earn('window');
+      frame.classList.remove('aw-held');
       pull(1);el.classList.add('aw-empty');openBtn.hidden=true;
       later(()=>{
         get('intro').hidden=true;get('reply').hidden=false;

@@ -155,10 +155,20 @@
 
       ['#b1', '#b2'].forEach(q => {
         const node = $(q);
+        const reveal = () => {
+          touched.add(q);
+          node.classList.add('is-unwrapped');
+          node.setAttribute('aria-label',(q==='#b1'?'Большой':'Маленький')+' подарок открыт. Повторить сюрприз');
+          const hint=el.querySelector('.gift-hint');
+          if(touched.size===1)hint.textContent='Теперь коснись второго подарка';
+          else hint.hidden=true;
+        };
+        if (AtlasProgress.has(q.slice(1))) reveal();
         const touch = () => {
           K.haptic();
           if(gone)return;
-          touched.add(q);
+          AtlasProgress.earn(q.slice(1));
+          reveal();
           if(q==='#b1') {
             heartbeat?.pause();
             utils.set(node,{scale:1});
@@ -166,11 +176,6 @@
             clearInterval(buzz);
             utils.set(node,{rotate:0,x:0});
           }
-          node.classList.add('is-unwrapped');
-          node.setAttribute('aria-label',(q==='#b1'?'Большой':'Маленький')+' подарок открыт. Повторить сюрприз');
-          const hint=el.querySelector('.gift-hint');
-          if(touched.size===1)hint.textContent='Теперь коснись второго подарка';
-          else hint.hidden=true;
           Moments.surprise(node,q==='#b1');
           const lid = node.querySelector('.lid');
           if (!K.REDUCE && lid.animate) lid.animate([{opacity:.85},{opacity:1}], {duration:420});

@@ -231,6 +231,7 @@
     dial.addEventListener('change',()=>{if(pointer===null&&!ended)roll();});
     function pick() {
       if (picked) return; picked = true;
+      AtlasProgress.earn('call');
       if (pulse) pulse.pause();
       K.haptic();
       root.classList.add('is-connected');

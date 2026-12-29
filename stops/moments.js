@@ -1,4 +1,4 @@
-/* Маленькие действия внутри глав. Ничего не сохраняют между посещениями. */
+/* Маленькие действия внутри глав. */
 (() => {
   const button = (text,cls='keepsake') => {
     const b=document.createElement('button');
@@ -49,6 +49,9 @@
         img.hidden=true;retry.hidden=false;
         label.textContent=caption+' — снимок не загрузился';
       };
+      img.onload=()=>{
+        if (d.open && !document.hidden && img.naturalWidth) AtlasProgress.view(item.src);
+      };
       img.src=item.src;
       d.setAttribute('aria-label',item.title);
       back.hidden=next.hidden=photos.length===1;
@@ -95,6 +98,7 @@
         line.className=p.className;line.textContent=p.textContent;paper.append(line);
       }
       v.page.append(paper);v.open();
+      AtlasProgress.earn('letter');
     };
   }
   function march(el){

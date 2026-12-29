@@ -52,7 +52,9 @@
         return;
       }
       replies.style.display = night.style.display = '';
-      done = true; d15.classList.remove('is-suggested');d15.setAttribute('aria-pressed','true'); d15.setAttribute('aria-label','Ночь на 15 октября забронирована'); d15.classList.add('is-booked'); d15.innerHTML = '15<small>ночь</small>';
+      done = true; d15.classList.remove('is-suggested');
+      AtlasProgress.earn('booking');
+      d15.setAttribute('aria-pressed','true'); d15.setAttribute('aria-label','Ночь на 15 октября забронирована'); d15.classList.add('is-booked'); d15.innerHTML = '15<small>ночь</small>';
       // бронь пришивается: кружок нитью вокруг числа (маленькая пружина)
       animate(d15, K.REDUCE ? { scale: 1, duration: 0 } : { scale: [1.5, 1], rotate: [-10, 0], ease: anime.spring({ mass: 1, stiffness: 240, damping: 12 }) });
       K.haptic();

@@ -42,10 +42,6 @@
   <p id="startup-error" hidden>Не удалось загрузить сайт. <a href="">Повторить</a></p>
   <noscript><style>#startup svg, #startup [role="status"] { display: none; }</style>Для открытия сайта нужен JavaScript.</noscript>
 </div>
-<!-- ВРЕМЕННО (просьба Владислава 04.12): без сохранения, каждая вкладка с нуля (вход, конверт, глава, музыка).
-     Перед отправкой Лизе убрать эту строку, тогда сайт снова будет помнить вход. -->
-<script>try{['liza.unlocked','liza.intro','liza.fork','liza.music'].forEach((k)=>localStorage.removeItem(k))}catch(e){}</script>
-<script>try{if(localStorage.getItem('liza.unlocked')==='1'&&!/[?&]lock(=|&|$)/.test(location.search))document.documentElement.classList.add('unlocked')}catch(e){}</script>
 <!-- Жесты Лизы остаются на сайте: браузер Telegram не тянет окно вниз, не сворачивает его и не сдвигает страницу.
      Листаются только блоки со своей прокруткой (длинное письмо), и только пока им есть куда листать. -->
 <script>
@@ -170,6 +166,7 @@
 <script src="lib/anime.umd.min.js"></script>
 <script src="stops/post.js"></script>
 <script src="stops/thread.js"></script>
+<script src="stops/progress.js"></script>
 <script src="stops/lock.js"></script>
 <script src="map-data.js"></script>
 <script src="stops/moments.js"></script>
@@ -216,7 +213,7 @@
     requestAnimationFrame(() => {
       document.documentElement.classList.remove('is-starting');
       if (lock) lock.removeAttribute('inert');
-      app.removeAttribute('inert');
+      (window.LOCK_GATE || Promise.resolve()).then(() => app.removeAttribute('inert'));
       startIntro?.();
       startup.classList.add('is-done');
       startup.setAttribute('aria-hidden', 'true');
