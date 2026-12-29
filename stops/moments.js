@@ -86,7 +86,8 @@
   }
   function letter(el){
     const source=el.querySelector('.feb__letter');
-    const b=button('Развернуть письмо');
+    const b=button('Открыть письмо крупнее');
+    b.setAttribute('aria-label',b.textContent);
     source.before(b);
     b.onclick=()=>{
       StopKit.stopAllVoices();
