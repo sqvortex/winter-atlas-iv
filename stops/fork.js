@@ -148,7 +148,7 @@
   let LETTER;
   async function loadChapter() {
     try {
-      LETTER ??= (await import('./fork-letter.js')).default;
+      LETTER ??= (await import('./fork-letter.js?v=20')).default;
       return true;
     } catch {
       const hint = document.querySelector('.fk-hint-line');
