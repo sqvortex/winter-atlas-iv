@@ -31,7 +31,7 @@
     save();
   }
   window.AtlasProgress = {
-    resume: Boolean(saved) && !/[?&](intro|star)(=|&|$)/.test(location.search),
+    resume: Boolean(saved) && !/[?&]intro(=|&|$)/.test(location.search),
     get last() { return state.last; },
     get completed() { return state.completed.slice(); },
     intro() { state.intro = true; save(); },

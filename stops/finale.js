@@ -2,21 +2,14 @@
    С карты (после ноября) сначала мост: 5 карточек с цифрами года, в собственном темпе.
    До полуночи 1.01.2027 (UTC+3) — намётка звезды и отсчёт. В полночь открывается «Наша звезда IV».
    Лиза касается неба, и нити из двух окон сплетаются в звезду. Дальше — письмо.
-   Письмо: без файлов — текст на бумаге; с файлами из media/final/letter.js — фото письма от руки и голос.
-   Проверка без ожидания: ?star=after (уже полночь), ?star=now (полночь через 6 секунд). */
+   Письмо: без файлов — текст на бумаге; с файлами из media/final/letter.js — фото письма от руки и голос. */
 (() => {
   'use strict';
   const { animate } = anime;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
   const MIDNIGHT = new Date('2027-01-01T00:00:00+03:00').getTime(); // одна полночь для Минска и Нижнего Новгорода
-  const q = (location.search.match(/[?&]star=(\w+)/) || [])[1];
-  const T0 = Date.now();
-  // ВРЕМЕННО для просмотра финала (просьба Владислава 04.12): true = будто уже наступил Новый год.
-  // Перед отправкой Лизе вернуть false, тогда снова будет отсчёт до полуночи.
-  const PREVIEW_NIGHT = true;
-  const target = q === 'after' || (PREVIEW_NIGHT && q !== 'now') ? T0 - 1000 : q === 'now' ? T0 + 6000 : MIDNIGHT;
-  const isNight = () => Date.now() >= target;
+  const isNight = () => Date.now() >= MIDNIGHT;
 
   const LETTER = {
     hi: 'Котёнок,',
@@ -199,6 +192,10 @@
       if (bridgeOn && !ui.bnext.disabled) nextFact();
     });
     ui.bnext.addEventListener('keydown', e => { if (e.repeat && ['Enter',' '].includes(e.key)) e.preventDefault(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) updateCountdown();
+    });
+    addEventListener('pageshow', updateCountdown);
     letterMedia();
     ui.veil.addEventListener('click', closeLetter);
     addEventListener('keydown', (e) => { if (!root.hidden && !document.querySelector('#fork:not([hidden])') && e.key === 'Escape') { e.stopPropagation(); ui.letter.classList.contains('is-open') ? closeLetter() : close(); } }, true);
@@ -250,25 +247,33 @@
     ui.h.textContent = 'Небо над Минском';
     ui.sub.textContent = '1 января 2027, 00:00';
     ui.foot.innerHTML = '<div class="fn-count"><span class="fn-cd"></span><small class="fn-cdu"></small></div><p class="fn-cap">Звезда загорится, когда в Минске и Нижнем Новгороде наступит Новый год</p>';
-    const cd = ui.foot.querySelector('.fn-cd'), cdu = ui.foot.querySelector('.fn-cdu');
-    const tick = () => {
-      let ms = target - Date.now();
-      if (ms <= 0) { clearInterval(timer); timer = 0; ready(true); return; }
-      const d = Math.floor(ms / 864e5); ms -= d * 864e5;
-      const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
-      if (d > 0) { cd.textContent = d; cdu.textContent = `${plural(d)} ${pad(h)}:${pad(m)}:${pad(s)}`; }
-      else { cd.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`; cdu.textContent = ''; }
-    };
-    tick(); timer = setInterval(tick, 250);
     resetStar();
     snow(false);
+    updateCountdown();
+    preload();
+  }
+
+  function updateCountdown() {
+    if (root.hidden || root.dataset.departing || phase !== 'before') return;
+    clearTimeout(timer);
+    timer = 0;
+    const ms = MIDNIGHT - Date.now();
+    if (ms <= 0) { ready(); return; }
+
+    const seconds = Math.ceil(ms / 1000);
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60, s = seconds % 60;
+    const time = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    ui.foot.querySelector('.fn-cd').textContent = d > 0 ? d : time;
+    ui.foot.querySelector('.fn-cdu').textContent = d > 0 ? `${plural(d)} ${time}` : '';
+    timer = setTimeout(updateCountdown, ms % 1000 || 1000);
   }
 
 
   let movie, picture, layers, generation = 0;
   // Fetch once, without competing with voice or video in the current scene.
   function warm() {
-    if (picture || !isNight()) return;
+    if (picture) return;
     picture = new Image();
     picture.fetchPriority='low';
     picture.decoding='async';
@@ -288,7 +293,10 @@
       }
       if (picture!==source) return null;
       return window.prepareStarIV(source,()=>picture!==source);
-    })().catch(()=>null);
+    })().catch(() => {
+      if (picture === source) picture = layers = null;
+      return null;
+    });
   }
   async function ready() {
     const id = ++generation;
@@ -462,21 +470,21 @@
 
   let onClose = null;
   function sky() {
-    if (isNight()) { ui.h.textContent = ''; ui.sub.textContent = ''; ui.foot.innerHTML = ''; ready(false); }
+    if (isNight()) ready();
     else showBefore();
   }
   function open(cb) {
     if (!root) build();
     if (!root.hidden) return;
-    preload();
+    if (isNight()) preload();
     onClose = cb || null;
     delete root.dataset.departing;
     root.hidden = false;
     window.BGM?.cue(root,.67,1300);
     animate(root, { opacity: [0, 1], duration: REDUCE ? 0 : 900, ease: 'outSine' });
     root.focus({ preventScroll: true });
-    // мост с цифрами года — один раз за визит; ?star=… — сразу небо (проверка финала)
-    if (!q && !bridgeSeen) { bridge().then(sky); }
+    // Мост с цифрами года показывается один раз за визит.
+    if (!bridgeSeen) { bridge().then(sky); }
     else { ui.page.style.opacity = ''; sky(); }
   }
   let bridgeSeen = false;
@@ -484,7 +492,7 @@
     if (!root || root.hidden || root.dataset.departing) return;
     root.dataset.departing = '1';
     window.BGM?.release(root);
-    clearInterval(timer); timer = 0;
+    clearTimeout(timer); timer = 0;
     ++generation; movie?.pause(true);
     if (bridgeOn) {
       bridgeOn = false; ++bridgeGeneration;
@@ -504,7 +512,5 @@
     });
   }
 
-  window.FINALE = { open, close, warm };
-  // для проверки: ?star=after или ?star=now сразу открывают финал
-  if (q) (window.LOCK_GATE || Promise.resolve()).then(() => setTimeout(() => open(), 300));
+  window.FINALE = { open, close, warm: () => { if (isNight()) warm(); } };
 })();

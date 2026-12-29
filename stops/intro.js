@@ -11,7 +11,6 @@
 (() => {
   'use strict';
   const FORCE = /[?&]intro(=|&|$)/.test(location.search);
-  const TEST = /[?&]star=/.test(location.search);
   const STAMP_W = Math.min(46, Math.round(innerWidth * .105)), STAMP_H = Math.round(STAMP_W * 1.22);
   function stampSpot() {
     const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0;
@@ -34,7 +33,7 @@
     window.LOCK_GATE.then(() => placeStamp(stampSpot()));
     return;
   }
-  if (TEST || (!document.getElementById('lock') && !FORCE)) return;
+  if (!document.getElementById('lock') && !FORCE) return;
 
   const { animate, utils } = anime;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
