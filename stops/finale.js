@@ -1,5 +1,5 @@
 /* Финал «Небо над Минском».
-   С карты (после ноября) сначала мост: 5 карточек с цифрами года, листаются сами (~22 с), тап — следующая.
+   С карты (после ноября) сначала мост: 5 карточек с цифрами года, в собственном темпе.
    До полуночи 1.01.2027 (UTC+3) — намётка звезды и отсчёт. В полночь открывается «Наша звезда IV».
    Лиза касается неба, и нити из двух окон сплетаются в звезду. Дальше — письмо.
    Письмо: без файлов — текст на бумаге; с файлами из media/final/letter.js — фото письма от руки и голос.
@@ -43,7 +43,6 @@
     { n: 80, unit: 'дней тумана', cap: 'с 12 июля по&nbsp;30&nbsp;сентября. Первой «привет» написала ты' },
     { t: '8 ч 2 мин', unit: 'на звонке', cap: 'самый длинный разговор, 17&nbsp;ноября', photo: 'media/final/sviter.jpg', r: -2 },
   ];
-  const readingMs = [3700,4200,4900,4800,4300];
   const fmtN = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
 
   const el = (t, a, p) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (p) p.appendChild(n); return n; };
@@ -61,6 +60,7 @@
       <button class="fn-close" type="button" aria-label="Вернуться к карте"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
       <section class="fn-bridge" hidden aria-live="polite">
         <div class="fn-bcards"></div>
+        <button class="fn-btn fn-bnext" type="button" hidden disabled>Дальше</button>
         <ol class="fn-bdots" aria-hidden="true">${FACTS.map(() => '<li></li>').join('')}</ol>
       </section>
       <main class="fn-page">
@@ -192,20 +192,15 @@
       snowCv: root.querySelector('.fn-snow'), letter: root.querySelector('.fn-letter'), veil: root.querySelector('.fn-veil'), sheet: root.querySelector('.fn-sheet'),
       ...dial,
       bridge: root.querySelector('.fn-bridge'), bcards: root.querySelector('.fn-bcards'), bdots: [...root.querySelectorAll('.fn-bdots li')],
+      bnext: root.querySelector('.fn-bnext'),
       page: root.querySelector('.fn-page'), sky: root.querySelector('.fn-sky'),
     };
     root.querySelector('.fn-close').addEventListener('click', close);
     root.querySelector('.fn-sheet-close').addEventListener('click', closeLetter);
-    ui.bridge.setAttribute('role','button');
-    ui.bridge.setAttribute('aria-label','Следующая карточка года');
-    ui.bridge.tabIndex = 0;
-    ui.bridge.addEventListener('click', () => { if (bridgeOn) nextFact(true); });
-    ui.bridge.addEventListener('keydown', e => {
-      if (bridgeOn && ['Enter',' '].includes(e.key)) {
-        e.preventDefault();
-        if (!e.repeat) nextFact(true);
-      }
+    ui.bnext.addEventListener('click', () => {
+      if (bridgeOn && !ui.bnext.disabled) nextFact();
     });
+    ui.bnext.addEventListener('keydown', e => { if (e.repeat && ['Enter',' '].includes(e.key)) e.preventDefault(); });
     letterMedia();
     ui.veil.addEventListener('click', closeLetter);
     addEventListener('keydown', (e) => { if (!root.hidden && !document.querySelector('#fork:not([hidden])') && e.key === 'Escape') { e.stopPropagation(); ui.letter.classList.contains('is-open') ? closeLetter() : close(); } }, true);
@@ -390,14 +385,14 @@
   }
 
   // ---------- мост: цифры года ----------
-  let bridgeOn = false, bridgeAt = -1, bridgeT = 0, bridgeDone = null;
+  let bridgeOn = false, bridgeAt = -1, bridgeDone = null, bridgeGeneration = 0, bridgeAnimations = [];
   function bridge() {
     return new Promise((res) => {
       bridgeDone = res; bridgeOn = true; bridgeAt = -1;
       ui.bridge.hidden = false; ui.page.inert = true; ui.page.style.opacity = 0;
       root.classList.remove('is-night');
       ui.bdots.forEach((d) => d.classList.remove('is-on'));
-      nextFact(false);
+      nextFact();
     });
   }
   function factCard(f) {
@@ -407,8 +402,11 @@
       <p class="fn-bnum">${f.t ? f.t : '0'}</p><p class="fn-bunit">${f.unit}</p><p class="fn-bcap">${f.cap}</p>`;
     return c;
   }
-  function nextFact(manual) {
-    clearTimeout(bridgeT);
+  function nextFact() {
+    const id = ++bridgeGeneration;
+    const focusNext = document.activeElement === ui.bnext;
+    ui.bnext.disabled = true; ui.bnext.hidden = true;
+    bridgeAnimations.forEach(a => a.pause()); bridgeAnimations = [];
     const old = ui.bcards.lastElementChild;
     while (ui.bcards.firstElementChild !== old) ui.bcards.firstElementChild.remove();
     if (old) old.setAttribute('aria-hidden','true');
@@ -420,15 +418,25 @@
     ui.bcards.appendChild(c);
     ui.bdots.forEach((d, i) => d.classList.toggle('is-on', i <= bridgeAt));
     const parts = [...c.children];
-    animate(parts, { opacity: [0, 1], translateY: [14, 0], duration: REDUCE ? 0 : 700, delay: (_, i) => (REDUCE ? 0 : 260 + i * 120), ease: 'outCubic' });
+    let remaining = f.t ? 1 : 2;
+    const ready = () => {
+      if (--remaining || !bridgeOn || id !== bridgeGeneration) return;
+      // Даже без движения новая карточка сначала получает собственный кадр.
+      requestAnimationFrame(() => {
+        if (!bridgeOn || id !== bridgeGeneration) return;
+        ui.bnext.textContent = bridgeAt === FACTS.length - 1 ? 'К звезде' : 'Дальше';
+        ui.bnext.hidden = false; ui.bnext.disabled = false;
+        if (focusNext) ui.bnext.focus({preventScroll:true});
+      });
+    };
+    bridgeAnimations.push(animate(parts, { opacity: [0, 1], translateY: [14, 0], duration: REDUCE ? 0 : 700, delay: (_, i) => (REDUCE ? 0 : 260 + i * 120), ease: 'outCubic', onComplete: ready }));
     if (!f.t) {
       const num = c.querySelector('.fn-bnum'), o = { v: 0 };
-      animate(o, { v: f.n, duration: REDUCE ? 0 : 1300, delay: REDUCE ? 0 : 380, ease: 'outQuart', onUpdate: () => { const value = fmtN(o.v); if (num.textContent !== value) num.textContent = value; } });
+      bridgeAnimations.push(animate(o, { v: f.n, duration: REDUCE ? 0 : 1300, delay: REDUCE ? 0 : 380, ease: 'outQuart', onUpdate: () => { const value = fmtN(o.v); if (num.textContent !== value) num.textContent = value; }, onComplete: () => { num.textContent = fmtN(f.n); ready(); } }));
     }
-    bridgeT = setTimeout(() => nextFact(false), readingMs[bridgeAt]);
   }
   function endBridge() {
-    bridgeOn = false; clearTimeout(bridgeT); ui.page.inert = false;
+    bridgeOn = false; bridgeSeen = true; ui.page.inert = false;
     animate(ui.bridge, { opacity: [1, 0], duration: REDUCE ? 0 : 600, ease: 'inQuad', onComplete: () => { ui.bridge.hidden = true; ui.bridge.style.opacity = ''; } });
     animate(ui.page, { opacity: [0, 1], duration: REDUCE ? 0 : 900, delay: REDUCE ? 0 : 300, ease: 'outSine' });
     if (bridgeDone) { const r = bridgeDone; bridgeDone = null; r(); }
@@ -468,7 +476,7 @@
     animate(root, { opacity: [0, 1], duration: REDUCE ? 0 : 900, ease: 'outSine' });
     root.focus({ preventScroll: true });
     // мост с цифрами года — один раз за визит; ?star=… — сразу небо (проверка финала)
-    if (!q && !bridgeSeen) { bridgeSeen = true; bridge().then(sky); }
+    if (!q && !bridgeSeen) { bridge().then(sky); }
     else { ui.page.style.opacity = ''; sky(); }
   }
   let bridgeSeen = false;
@@ -478,7 +486,11 @@
     window.BGM?.release(root);
     clearInterval(timer); timer = 0;
     ++generation; movie?.pause(true);
-    if (bridgeOn) { bridgeOn = false; clearTimeout(bridgeT); bridgeDone = null; ui.bridge.hidden = true; ui.bcards.innerHTML = ''; ui.page.style.opacity = ''; }
+    if (bridgeOn) {
+      bridgeOn = false; ++bridgeGeneration;
+      bridgeAnimations.forEach(a => a.pause()); bridgeAnimations = [];
+      bridgeDone = null; ui.bridge.hidden = true; ui.bcards.innerHTML = ''; ui.page.style.opacity = '';
+    }
 
     if (ui.letterVoice) ui.letterVoice.pause && ui.letterVoice.pause();
     animate(root, { opacity: 0, duration: REDUCE ? 0 : 500, ease: 'inSine' }).then(() => {

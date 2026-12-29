@@ -38,6 +38,8 @@ button:focus-visible{outline:2px solid #9a3447;outline-offset:3px}
 #finish{position:absolute;top:60%;left:0;width:100%}
 h1{font:400 36px/1.15 'Times New Roman',serif;letter-spacing:-1px;color:var(--red)}
 #finish p{font:italic 22px/1.38 'Times New Roman',serif;margin-top:22px}
+#continue{position:absolute;z-index:5;bottom:9.5%;left:50%;transform:translateX(-50%);min-height:44px;padding:8px 18px;font:italic 18px/1.3 'Times New Roman',serif;color:var(--red);border-bottom:1px solid #8e2d4240}
+#continue[hidden]{display:none}
 #foot{position:absolute;bottom:4.7%;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:3.8px;font-size:13px;color:#91643d}
 #replay{position:absolute;z-index:5;right:12px;top:16px;width:44px;height:44px;color:#754536;display:grid;place-items:center}
 main.arrived #replay{background:#fffcf3ed;border-radius:50%;box-shadow:0 1px 6px #66442d33;top:74px}
@@ -216,6 +218,13 @@ function fire(x,y,t,k,alpha){
  c.fillStyle='#ffed9f';c.fill(new Path2D('M0 70 C-20 70 -30 54 -28 36 C-26 22 -16 12 -12 -4 C-2 6 4 16 4 26 C10 20 12 12 12 4 C24 18 26 40 22 52 C18 64 10 70 0 70 Z'));c.restore()
 }
 let pressed=null,ready=false,elapsed=0,prev=null,raf=0,disposed=false,sliding=false
+const onward=document.createElement('button');onward.id='continue';onward.type='button';onward.textContent='К карте';onward.hidden=true;$('leaf').append(onward)
+onward.onclick=()=>{
+ if(disposed||sliding||onward.hidden)return;
+ onward.hidden=true;onward.disabled=true;
+ // Пропускаем только паузу после полностью проявившейся заключительной фразы.
+ pressed=elapsed-(reduce?8.72:13.72)
+}
 const notify=type=>parent.postMessage({channel:'first-stitch',type},location.origin==='null'?'*':location.origin)
 $('replay').onclick=()=>{if(!sliding&&!disposed)location.reload()}
 const dispose=()=>{disposed=true;cancelAnimationFrame(raf);removeEventListener('resize',resize)}
@@ -252,9 +261,10 @@ function paint(t,b){
    stitch(reduce?(s<.5?-1:7):s)
  }
  rise('finish',s,6.54,1.18)
+ onward.hidden=s<7.72||sliding||onward.disabled
  const away=smooth(s,12.12,13.43)
  if(away>0){
-  if(!sliding){sliding=true;$('replay').disabled=true;$('replay').hidden=true;notify('slide')}
+  if(!sliding){sliding=true;onward.hidden=true;$('replay').disabled=true;$('replay').hidden=true;notify('slide')}
   fade('edge',sin(PI*away))
   if(reduce)$('leaf').style.opacity=1-away;else $('leaf').style.transform='translate3d('+(-112*away)+'%,0,0)'
  }

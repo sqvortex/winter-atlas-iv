@@ -209,6 +209,7 @@
     noteBtn.textContent='Прочитать записку';
     const pictures=[...bq.querySelectorAll('img')].map(img=>({src:img.src,title:img.alt}));
     noteBtn.onclick=()=>{
+      if (!alive || readingNote) return;
       readingNote=true;
       Moments.album(el,pictures,pictures[1],()=>{readingNote=false;});
     };
@@ -220,7 +221,30 @@
         if (alive) fn();
       }, part === 'walk' ? ms : K.REDUCE ? 0 : ms);
       timers.add(timer);
+      return timer;
     };
+
+    // Ускоряем текущий отрезок, сохраняя каждую смысловую остановку.
+    let countdown, targetDay, walkWait, speed;
+    function scheduleWalk(fn, normalMs, fastMs) {
+      const wait = walkWait = {fn, fastMs, started: performance.now()};
+      wait.timer = later(() => { walkWait = null; fn(); }, fast ? fastMs : normalMs);
+    }
+    function accelerate() {
+      if (!alive || fast) return;
+      fast = true;
+      speed.disabled = true;
+      speed.textContent = 'Отсчёт ускорен';
+      if (countdown && !countdown.completed) {
+        countdown.pause();
+        countTo(targetDay);
+      }
+      if (walkWait) {
+        const wait = walkWait;
+        clearTimeout(wait.timer); timers.delete(wait.timer);
+        wait.timer = later(() => { walkWait = null; wait.fn(); }, Math.max(0, wait.fastMs - (performance.now() - wait.started)));
+      }
+    }
 
     // ---------- июль: проявляются и тают, туман наползает ----------
     function july() {
@@ -247,18 +271,24 @@
     function august() {
       julyPad.remove(); after.remove();
       sh.step(1); setDay(0);
-      const speed = document.createElement('button');
+      speed = document.createElement('button');
+      speed.type = 'button';
       speed.className = 'fog-speed';
+      speed.hidden = true;
       speed.textContent = 'Ускорить отсчёт';
-      speed.onclick = () => { fast = true; speed.remove(); };
+      speed.onclick = accelerate;
       walk.appendChild(speed);
-      animate(walk, { opacity: [0, 1], duration: K.REDUCE ? 0 : 1200, ease: 'outQuad' });
-      later(step, 1400);
+      animate(walk, { opacity: [0, 1], duration: K.REDUCE ? 0 : 1200, ease: 'outQuad', onComplete: () => { if (alive) speed.hidden = false; } });
+      scheduleWalk(step, 1400, 1400);
     }
     function step() {
       if (k >= STOPS.length || !alive) return;
-      const to = STOPS[k++], o = { d: day };
-      animate(o, { d: to, duration: K.REDUCE ? 0 : fast ? 290 : 400 + (to - day) * 160, ease: 'inOutSine', onUpdate: () => alive && setDay(Math.round(o.d)), onComplete: () => alive && arrived(to) });
+      countTo(STOPS[k++]);
+    }
+    function countTo(to) {
+      targetDay = to;
+      const o = { d: day };
+      countdown = animate(o, { d: to, duration: K.REDUCE ? 0 : fast ? 290 : 400 + (to - day) * 160, ease: 'inOutSine', onUpdate: () => alive && setDay(Math.round(o.d)), onComplete: () => { countdown = null; if (alive) arrived(to); } });
     }
     function arrived(to) {
       if (K.REDUCE) setDay(to);
@@ -275,11 +305,11 @@
           animate(bq,{opacity:0,duration:K.REDUCE?0:2600,ease:'inQuad'});
           later(()=>{animate(hud,{opacity:1,duration:1200});step();},2600);
         };
-        later(drift,fast?4200:9000);
+        scheduleWalk(drift,9000,4200);
         return;
       }
       if (k === STOPS.length) { noteBtn.hidden=false;noteBtn.textContent='Записка от 7 августа';walk.querySelector('.fog-speed')?.remove(); later(() => { sh.showNext('К сентябрю'); }, 900); return; }
-      later(step, fast ? 120 : 700);
+      scheduleWalk(step, 700, 120);
     }
 
     // ---------- сентябрь: ночь под туманом, «привет», Лиза протирает ----------
@@ -382,6 +412,8 @@
         alive = false;
         timers.forEach(timer => clearTimeout(timer));
         timers.clear();
+        countdown?.pause();
+        walkWait = null;
         wipe?.abort();
         epilogueObserver?.disconnect();
         epilogueAnimations.forEach(animation => animation.cancel());

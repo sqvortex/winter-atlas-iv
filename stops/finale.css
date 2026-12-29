@@ -68,7 +68,7 @@
 .fn-tap { display: inline-flex; align-items: center; gap: 10px; font: 500 17px/1.2 var(--sans); color: var(--frost); letter-spacing: .01em; }
 .fn-tap-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--thread); box-shadow: 0 0 0 3px rgba(220, 230, 234, .18); }
 
-/* мост: цифры года — карточки атласа, листаются сами */
+/* мост: цифры года — карточки атласа, в собственном темпе */
 .fn-bridge { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: calc(var(--safe-t) + 60px) 28px calc(var(--safe-b) + 54px); background: var(--snow); }
 .fn-bridge[hidden] { display: none; }
 .fn-bcards { position: relative; width: min(100%, 360px); display: grid; }
@@ -86,6 +86,9 @@
 .fn-bdots { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 30px); display: flex; justify-content: center; gap: 9px; list-style: none; margin: 0; padding: 0; }
 .fn-bdots li { width: 18px; height: 2.4px; border-radius: 2px; background: var(--ink-4); transition: background .5s; }
 .fn-bdots li.is-on { background: var(--thread); }
+.fn-bnext { position: absolute; bottom: calc(var(--safe-b) + 50px); left: 50%; transform: translateX(-50%); min-height: 44px; margin: 0; white-space: nowrap; color: var(--thread-dk); border-color: var(--thread); }
+.fn-bnext:active { transform: translateX(-50%) translateY(1px); }
+.fn-bnext[hidden] { display: none; }
 
 /* письмо: крупно, на тёплой бумаге (только в финале; у Развилки свой лист) */
 #finale .fn-sheet { width: min(100%, 600px); max-height: calc(100% - var(--safe-t) - 14px); background: #FBF8F1; padding: 46px 26px calc(var(--safe-b) + 40px) 48px;
