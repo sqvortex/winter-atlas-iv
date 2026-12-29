@@ -124,39 +124,45 @@
     sepPad.style.overflowY = 'hidden';
     $('.fc-sep .datesep').style.marginBottom = '1.5vh';
     const epilogue = $('.fc-epilogue'), nextSlot = $('.fc-next');
-    let epilogueObserver;
+    const stitch = epilogue.querySelector('path'), line = epilogue.querySelector('p');
+    let epilogueObserver, lastMessageReveal;
+    let epilogueAnimations = [];
     function revealEpilogue() {
-      const reveal = () => {
-        epilogue.removeAttribute('aria-hidden');
+      const reveal = async () => {
         epilogueObserver?.disconnect();
+        epilogue.removeAttribute('aria-hidden');
+        epilogueAnimations = stitch.getAnimations();
+        await Promise.allSettled(epilogueAnimations.map(animation => animation.finished));
+        if (!alive) return;
+
+        epilogue.classList.add('is-line-on');
+        epilogueAnimations = line.getAnimations();
+        await Promise.allSettled(epilogueAnimations.map(animation => animation.finished));
+        if (!alive) return;
+
+        sh.reading = null;
+        sh.showNext('К октябрю');
       };
-      if (K.REDUCE) { reveal(); return; }
+      if (!('IntersectionObserver' in window)) { reveal(); return; }
       epilogueObserver = new IntersectionObserver(([entry]) => {
         if (alive && entry.isIntersecting) reveal();
       }, { root: sepPad, threshold: 0.3 });
       epilogueObserver.observe(epilogue.querySelector('svg'));
     }
-    function placeOctoberButton() {
-      if (sh.reading || !sh.next.classList.contains('is-on')) return;
-      const focused = document.activeElement === sh.next;
-      nextSlot.append(sh.next);
-      if (focused) sh.next.focus({ preventScroll: true });
-      sepPad.removeEventListener('scroll', placeOctoberButton);
-    }
     function fourteen() {
       if (!alive) return;
-      const show = node => {
+      const show = (node, onComplete) => {
         node.style.visibility = 'visible';
         if (K.REDUCE) node.style.opacity = '1';
-        else animate(node, {opacity:[0,1],duration:480,ease:'outSine'});
+        else return animate(node, {opacity:[0,1],duration:480,ease:'outSine',onComplete});
       };
-      const read = () => {
+      if (K.REDUCE) {
+        sequence.forEach(node => show(node));
+        onReply?.();
         sepPad.style.overflowY = 'auto';
-        sh.showNext('К октябрю');
-        sepPad.addEventListener('scroll', placeOctoberButton, { passive: true });
-        placeOctoberButton();
-      };
-      if (K.REDUCE) { sequence.forEach(show); onReply?.(); revealEpilogue(); read(); return; }
+        revealEpilogue();
+        return;
+      }
       show(days);
       later(() => {
         arc.style.strokeDasharray = '1 1';
@@ -177,9 +183,12 @@
             // Оставляем пару на экране. Остальная переписка читается ниже.
             later(() => {
               sep.slice(2).forEach(m => show(m.el));
-              disc.forEach((m,i) => later(() => show(m.el), 1200*i));
-              later(revealEpilogue, 1200 * (disc.length - 1) + 480);
-              read();
+              disc.forEach((m, i) => later(() => {
+                if (i === disc.length - 1) {
+                  lastMessageReveal = show(m.el, () => { if (alive) revealEpilogue(); });
+                } else show(m.el);
+              }, 1200 * i));
+              sepPad.style.overflowY = 'auto';
             }, 2000);
           }
         });
@@ -188,7 +197,10 @@
     utils.set(julSeq, { opacity: 0 }); utils.set([after, walk, sepPad, hint, bq, night], { opacity: 0 });
 
 
-    if (part === 'sep') { julyPad.remove(); after.remove(); walk.remove(); } else { sepPad.remove(); hint.remove(); }
+    if (part === 'sep') {
+      julyPad.remove(); after.remove(); walk.remove();
+      nextSlot.append(sh.next);
+    } else { sepPad.remove(); hint.remove(); }
     let fog, fogFade, replySweep, alive = true;
     // При уменьшении движения оставляем время на чтение и фотографию.
     let fast = false, readingNote = false;
@@ -371,8 +383,9 @@
         timers.forEach(timer => clearTimeout(timer));
         timers.clear();
         wipe?.abort();
-        sepPad.removeEventListener('scroll', placeOctoberButton);
         epilogueObserver?.disconnect();
+        epilogueAnimations.forEach(animation => animation.cancel());
+        lastMessageReveal?.pause();
         stopDemo();
         fogFade?.pause();
         replySweep?.pause();

@@ -339,7 +339,7 @@
           </svg>
         </div>
         <p class="jan-coda__line">Ты была за тысячу километров, а я переживал за тебя так, словно был рядом</p>
-        <button class="jan-coda__back" type="button">Вернуться к карте</button>
+        <button class="jan-coda__back" type="button" disabled>Вернуться к карте</button>
       </section>
     </div></div>`;
     const thread = el.querySelector('.slips');
@@ -347,8 +347,30 @@
     msgs.forEach((m) => { thread.appendChild(m.el); });
     const pad = el.querySelector('.jan-finish');
     const coda = el.querySelector('.jan-coda');
-    coda.querySelector('.jan-coda__back').addEventListener('click', () => sh.advance());
+    const stitch = coda.querySelector('.jan-coda__stitch path');
+    const snow = coda.querySelector('.jan-coda__snow');
+    const line = coda.querySelector('.jan-coda__line');
+    const back = coda.querySelector('.jan-coda__back');
+    const controls = new AbortController();
+    back.addEventListener('click', () => sh.advance(), { signal: controls.signal });
     let codaObserver;
+    let codaAnimations = [];
+    async function revealCoda() {
+      codaObserver?.disconnect();
+      coda.classList.add('is-on');
+      sh.snow.set(0, false);
+      codaAnimations = [...stitch.getAnimations(), ...snow.getAnimations()];
+      await Promise.allSettled(codaAnimations.map(animation => animation.finished));
+      if (controls.signal.aborted) return;
+
+      coda.classList.add('is-line-on');
+      codaAnimations = line.getAnimations();
+      await Promise.allSettled(codaAnimations.map(animation => animation.finished));
+      if (controls.signal.aborted) return;
+
+      coda.classList.add('is-back-on');
+      back.disabled = false;
+    }
     return {
       theme: 'night',
       enter() {
@@ -358,18 +380,19 @@
         animate(words, { opacity: [0, 1], filter: ['blur(5px)', 'blur(0px)'], duration: K.REDUCE ? 0 : 900, delay: K.REDUCE ? 0 : 300, ease: 'outCubic' });
         animate(el.querySelector('.quote__by'), { opacity: [0, 1], duration: K.REDUCE ? 0 : 600, delay: K.REDUCE ? 0 : 1000, ease: 'outCubic' });
         K.reveal(msgs.map((m) => m.el), K.REDUCE ? 0 : 1600, 500);
-        if (!K.REDUCE && 'IntersectionObserver' in window) {
+        if ('IntersectionObserver' in window) {
           codaObserver = new IntersectionObserver(([entry]) => {
-            if (entry.intersectionRatio < .22) return;
-            coda.classList.add('is-on');
-            sh.snow.set(0, false);
-            codaObserver.disconnect();
+            if (!controls.signal.aborted && entry.intersectionRatio >= .22) revealCoda();
           }, { root: pad, threshold: .22 });
-          coda.classList.add('will-reveal');
           codaObserver.observe(coda);
-        }
+        } else revealCoda();
       },
-      leave() { codaObserver?.disconnect(); K.stopAllVoices(); },
+      leave() {
+        controls.abort();
+        codaObserver?.disconnect();
+        codaAnimations.forEach(animation => animation.cancel());
+        K.stopAllVoices();
+      },
     };
   }
 

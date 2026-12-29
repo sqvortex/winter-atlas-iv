@@ -171,12 +171,13 @@
   max-width: 30ch; margin: 8px auto 0;
   font: italic 400 21px/1.35 var(--serif); color: var(--ink); text-wrap: balance;
 }
+.fc-sep .fc-epilogue:not(.is-line-on) p { visibility: hidden; }
 .fc-sep .fc-next { display: flex; justify-content: center; min-height: 44px; margin: 24px 0 0; padding-bottom: 16px; box-sizing: content-box; }
 @media (prefers-reduced-motion: no-preference) {
   .fc-sep .fc-epilogue:not([aria-hidden]) path {
     stroke-dasharray: 1 1; animation: fc-draw-thread 1.25s ease-in-out both;
   }
-  .fc-sep .fc-epilogue:not([aria-hidden]) p { animation: fc-fade-epilogue .65s ease-out 1.25s both; }
+  .fc-sep .fc-epilogue.is-line-on p { animation: fc-fade-epilogue .65s ease-out both; }
 }
 @keyframes fc-draw-thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes fc-fade-epilogue { from { opacity: 0; } to { opacity: 1; } }

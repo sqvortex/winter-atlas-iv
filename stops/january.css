@@ -274,6 +274,7 @@
   font: italic 400 clamp(20px, 5.6vw, 26px)/1.23 var(--serif);
   text-wrap: balance;
 }
+.jan-coda:not(.is-line-on) .jan-coda__line { visibility: hidden; }
 .jan-coda__back {
   min-height: 46px;
   margin: 22px auto 0;
@@ -283,22 +284,23 @@
   color: #fff8ed;
   font: 500 15px/1.2 var(--sans);
 }
+.jan-coda:not(.is-back-on) .jan-coda__back { visibility: hidden; }
 .jan-coda__back:focus-visible { outline: 2px solid #81283e; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .jan-coda.will-reveal .jan-coda__stitch path {
+  .jan-coda .jan-coda__stitch path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 2.1s cubic-bezier(.27, .61, .38, 1);
   }
-  .jan-coda.is-on .jan-coda__stitch path { stroke-dashoffset: 0; }
+  .jan-coda.is-on .jan-coda__stitch path {
+    stroke-dashoffset: 0;
+    animation: jan-draw-coda 2.1s cubic-bezier(.27, .61, .38, 1);
+  }
   .jan-coda.is-on .jan-coda__snow { animation: jan-snow-settle 2.8s ease-out both; }
-  .jan-coda.will-reveal .jan-coda__line {
-    opacity: 0;
-    transform: translateY(5px);
-    transition: opacity .9s 1.35s ease, transform .9s 1.35s ease;
-  }
-  .jan-coda.is-on .jan-coda__line { opacity: 1; transform: none; }
+  .jan-coda.is-line-on .jan-coda__line { animation: jan-fade-coda .9s ease; }
+  .jan-coda.is-back-on .jan-coda__back { animation: jan-fade-coda .5s ease-out; }
+  @keyframes jan-draw-coda { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes jan-fade-coda { from { opacity: 0; transform: translateY(5px); } }
   @keyframes jan-snow-settle {
     0% { opacity: .7; transform: translate(-8px, -12px); }
     55% { opacity: .3; }
