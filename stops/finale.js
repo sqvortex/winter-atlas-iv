@@ -71,7 +71,7 @@
 <button class="iv-again" type="button" aria-label="Смотреть сначала" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8.6 8.6 0 1 1 1 7M4 4v6h6"/></svg></button>
 </div><footer class="fn-foot" aria-live="polite"></footer>
       </main>
-      <div class="fn-letter" role="dialog" aria-modal="true" aria-label="Новогоднее письмо" inert aria-hidden="true">
+      <div class="fn-letter" role="dialog" aria-modal="true" aria-label="Новогоднее письмо" hidden inert aria-hidden="true">
         <div class="fn-veil"></div>
         <article class="fn-sheet" role="document" aria-label="Письмо">
           <div class="fn-grain" aria-hidden="true"></div>
@@ -361,6 +361,7 @@
     window.BGM?.cue(root,.41,1700);
     ui.page.inert = true;
     root.querySelector('.fn-close').disabled = true;
+    ui.letter.hidden = false;
     ui.letter.inert = false;
     ui.letter.classList.add('is-open'); ui.letter.setAttribute('aria-hidden', 'false'); ui.sheet.scrollTop = 0;
     animate(ui.veil, { opacity: [0, 1], duration: REDUCE ? 0 : 500 });
@@ -373,6 +374,7 @@
     root.querySelector('.fn-close').disabled = false;
     ui.letter.inert = true;
     ui.letter.classList.remove('is-open');
+    ui.letter.hidden = true;
     ui.letter.setAttribute('aria-hidden', 'true');
   }
   function closeLetter() {
