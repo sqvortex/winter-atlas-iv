@@ -26,10 +26,6 @@ body:has(.stop.album) .bgm .bgm__head { fill:#293546; }
 .stop.album .slip::after,.stop.album .slip::before { height:10px; top:-5px; }
 .stop.album .datesep { font:italic 16px/1.45 var(--serif); color:#744b42; }
 .stop.album .fc-night { background:linear-gradient(#e9e3eb,#fff6e8); }
-.stop.album .ncall__dark { background:linear-gradient(#c9cbe0,#eedad5 58%,#fff3db); }
-.stop.album .ncall__end { color:#47394a; }
-.stop.album .ncall__body::before { content:''; position:absolute; width:80%; aspect-ratio:1; top:50%; left:50%; translate:-50% -50%; border-radius:50%; border:1px solid #b1836550; box-shadow:0 0 0 15px #f7eada50,0 0 0 16px #b1836530; z-index:-1; }
-.stop.album .ncall__hint { color:#822c40; }
 .stop.album .nov3__lead { margin-bottom:15px; }
 .season-art { display:block; position:relative; margin:0 auto 17px; width:100%; max-width:440px; overflow:visible; pointer-events:none; }
 #postmark { transform-origin:50% 20%; }
@@ -43,7 +39,6 @@ body:has(.stop.album) .bgm .bgm__head { fill:#293546; }
  .season-art .smoke { animation:chimney 4s ease-out infinite; }
  .season-sun { animation:sunrise 2.8s ease-out both; }
  #postmark > svg { animation:press-stamp .68s cubic-bezier(.18,.75,.3,1) both; }
- .stop.album .ncall__body::before { animation:ringing 3s ease-in-out infinite; }
  .stop:is(.album,.jan-arrival) .btn-next::after { display:inline-block; animation:lead 2s .6s ease-in-out 2; }
  .stop.album .stop__steps li.is-current::after { animation:thread-beat .9s ease-out; }
  @keyframes unfold { from {opacity:0;clip-path:inset(0 48%)} to {opacity:1;clip-path:inset(-5%)} }
@@ -55,7 +50,6 @@ body:has(.stop.album) .bgm .bgm__head { fill:#293546; }
  @keyframes chimney { from {opacity:0;transform:translate(0,5px)} 30% {opacity:.75} to {opacity:0;transform:translate(6px,-10px)} }
  @keyframes soar { to {transform:translate(36px,-12px)} }
  @keyframes press-stamp { from {opacity:0;transform:translateY(-8px) rotate(-13deg) scale(1.24)} 72% {opacity:1;transform:scale(.97)} to {transform:none} }
- @keyframes ringing { 0%,100% {opacity:.25;scale:.92} 50% {opacity:1;scale:1.06} }
  @keyframes lead { 50% {transform:translateX(4px)} }
  @keyframes thread-beat { 0% {box-shadow:0 0 0 0 #ac394963} 100% {box-shadow:0 0 0 12px transparent} }
 }

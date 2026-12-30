@@ -41,16 +41,6 @@
 .ticket-text{flex:1}
 .ticket-text em{display:block;font:italic clamp(18px,5.25vw,24px)/1.15 var(--serif);margin-top:5px}
 .ticket-moon{font:34px/1 var(--serif);margin-right:16px}
-.stop.album .ncall__hint{padding:13px 36px;background:#316456;color:#fff9e9;font:500 16px var(--sans);border-radius:30px;margin-top:30px}
-.ncall.is-connected {cursor:default}
-.stop.album .ncall.is-connected .ncall__body::before {animation:none}
-.ncall.is-morning .ncall__body {visibility:hidden}
-.ncall__hint[hidden],.ncall__dark[hidden],.ncall__end[hidden] {display:none}
-.ncall::before {content:'';position:absolute;inset:0;opacity:var(--dawn,0);background:linear-gradient(#f4c9af,#fff6cf 55%,#f8e6d9)}
-.night-dial:not([hidden]){display:grid;width:min(260px,74vw);margin:18px auto 0;font:italic 16px/1.35 var(--serif)}
-.night-dial input{display:block;width:100%;height:44px;margin:0;touch-action:none;accent-color:#8f3047;cursor:grab}
-.night-dial input::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(90deg,#85344c calc(var(--hour,0)*100%),#cab398 0)}
-.night-dial input::-webkit-slider-thumb{margin-top:-5px}
 @media(prefers-reduced-motion:no-preference){
  .april-switch::before,.season-art .sun-rays,.season-art .birds,.season-art .april-starlight,.season-art .season-sun{transition:opacity .6s,transform .52s}
  .season-art stop{transition:stop-color .85s}
@@ -61,13 +51,8 @@
 .gift-hint,.ticket-hint{font:italic 16px/1.3 var(--serif);text-align:center;color:#774653;pointer-events:none}
 .gift-hint{position:absolute;bottom:calc(var(--safe-b) + 99px);left:0;right:0}
 .ticket-hint{margin:-12px 0 26px}
-.stop.album .ncall__end{top:50%;translate:0 -50%;text-wrap:balance;font-size:clamp(23px,6.7vw,32px)}
-.ncall__end svg{display:block;margin:0 auto 15px}
-.ncall__end small{display:block;font:600 12px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:#803d49;margin-bottom:22px}
 @media(max-width:350px){
  .stop.album[data-season="7"] .stop__title{font-size:16px}
- .ncall__body{padding:0 12px}
- .ncall__time{font-size:49px}
  .stop.album .april-switch{margin-bottom:13px}
 }
 
@@ -82,7 +67,6 @@
 .diary .is-target {z-index:1}
 .diary .is-target::before{content:"";position:absolute;width:44px;height:44px;left:50%;top:50%;transform:translate(-50%,-50%)}
 .fog-speed,.fk-speed,.fog-note {min-height:44px}
-.night-dial input:focus:not(:focus-visible){outline:none}
 
 .memory-album img[hidden],.retry-picture[hidden] {display:none}
 .retry-picture {display:block;min-height:44px;background:#fff9ed;color:#813647;font:500 15px var(--sans);border-radius:24px;padding:12px 18px;margin:12px auto}
