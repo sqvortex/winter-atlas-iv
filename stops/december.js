@@ -179,7 +179,7 @@
     el.innerHTML = `<div class="dec dec2">
       <p class="dec__date">19 декабря 2025</p>
       <div class="dec2__sent"><p>${esc(MSG)}</p><small>16:07 · отправлено</small><span class="dec2__react"></span></div>
-      <div class="dec2__sky"><svg aria-hidden="true" viewBox="-200 -150 400 300"></svg><p class="dec2__reply">Владик<b>ответил огоньком</b></p></div>
+      <div class="dec2__sky"><svg aria-hidden="true" viewBox="-200 -150 400 300"></svg><p class="dec2__reply">Влад<b>ответил огоньком</b></p></div>
       <div class="dec2__after"><h2>Так всё и началось</h2><p>Ты просилась обратно на&nbsp;сервер. А&nbsp;вернулась ко&nbsp;мне.</p></div></div>
       <svg class="dec2__trace" aria-hidden="true"></svg>`;
     const svg = el.querySelector('.dec2__sky svg'), trace = el.querySelector('.dec2__trace'), rnd = seeded(2025);
@@ -337,7 +337,7 @@
     el.innerHTML = `<div class="scene__pad dec-save"><article>
       <p class="dec__date">31 декабря 2025</p>
       <div class="ds-note">
-        <p class="ds-label">Владислав · 10:47</p>
+        <p class="ds-label">Влад · 10:47</p>
         <div class="ds-player"></div>
       </div>
       <div class="ds-answer">
@@ -431,7 +431,7 @@
         sh.root.classList.add('first-stitch-active');
         sh.snow.stop();
         window.addEventListener('message',receive);
-        frame.src = 'stops/first-stitch.html';
+        frame.src = 'stops/first-stitch.html?v=26';
       },
       leave() {
         active = false;

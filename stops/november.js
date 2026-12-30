@@ -153,7 +153,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg>
         </button>
         <figcaption>Обормотики спят вместе
-          <time datetime="2026-11-15T03:28:21+03:00">Владислав · 15 ноября · 03:28</time>
+          <time datetime="2026-11-15T03:28:21+03:00">Влад · 15 ноября · 03:28</time>
         </figcaption>
       </figure>
       <section class="nv-memory">

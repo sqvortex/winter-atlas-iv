@@ -349,11 +349,12 @@
   }
   // ---------- переписка вещами: полоска бумаги, пришитая к листу двумя стежками ----------
   // lines — строка или массив строк (несколько её сообщений подряд на одной полоске); voice — {src, words, dur}
+  const authorName = (who) => who === 'his' ? 'Влад' : 'Лиза';
   let slipN = 0;
   function slip(who, time, lines, voiceOpt) {
     const el = document.createElement('div'); el.className = 'slip ' + who;
     el.style.setProperty('--r', ((slipN++ % 2 ? 1 : -1) * (0.4 + (slipN % 3) * 0.25)).toFixed(2) + 'deg');
-    const name = who === 'his' ? 'Владислав' : 'Лиза';
+    const name = authorName(who);
     el.innerHTML = `<p class="slip__who">${name}${time ? ', ' + time : ''}</p>`;
     let v = null;
     if (voiceOpt) { v = voice({ ...voiceOpt, time: 'голосовое' }); el.appendChild(v.el); }
@@ -391,8 +392,8 @@
     document.addEventListener('DOMContentLoaded', () => document.body.append(i, l)); if (document.body) document.body.append(i, l); return l; })();
   const haptic = () => { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* нет вибро */ } try { hapLabel.click(); } catch (e) { /* нет */ } };
 
-  const T = (who, time, text) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, text });
-  const TV = (who, time, voice) => message({ who, name: who === 'his' ? 'Владислав' : 'Лиза', time, voice });
+  const T = (who, time, text) => message({ who, name: authorName(who), time, text });
+  const TV = (who, time, voice) => message({ who, name: authorName(who), time, voice });
   const later = (fn, ms) => setTimeout(fn, REDUCE ? 0 : ms);
 
   // типовая сцена: переписка

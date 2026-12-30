@@ -44,7 +44,7 @@
 .aw-reply{width:91%;display:flex;text-align:left;justify-content:space-between;font-size:clamp(17px,5vw,21px)}
 .aw-reply p:last-child{text-align:right;color:#893249}
 .aw-reply p:before{display:block;font:500 11px/1.7 var(--sans);text-transform:uppercase;letter-spacing:.08em}
-.aw-reply p:first-child:before{content:'Владислав'}
+.aw-reply p:first-child:before{content:'Влад'}
 .aw-reply p:last-child:before{content:'Лиза'}
 .aw-voice{width:min(94%,330px)}
 .aw-voice .voice__sub{font-size:clamp(16px,4.7vw,20px);color:#322e43}

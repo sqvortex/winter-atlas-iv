@@ -5,7 +5,7 @@
   const K = window.StopKit, W8 = window.JAN_WORDS;
   const M = 'media/jan/';
   const V = (n, dur) => ({ src: M + n, words: W8[n], dur });
-  const LIZA = 'Лиза', VLAD = 'Владислав';
+  const LIZA = 'Лиза', VLAD = 'Влад';
 
   function open(onClose) {
     // два экрана: метель с огоньком → утро с цитатой
@@ -19,7 +19,7 @@
       <canvas class="jm__cv"></canvas>
       <div class="jm__head"><p class="jm__date">8 января 2026 · <b>Нижний Новгород</b></p><p class="jm__time">05:30</p>
         <p class="jm__sub">Ты проспала свою остановку. А за окном — метель.</p></div>
-      <div class="jm__msg"><small>Владислав</small><p>А сейчас ты где? Дотопала то?</p><i>06:39</i></div>
+      <div class="jm__msg"><small>${VLAD}</small><p>А сейчас ты где? Дотопала то?</p><i>06:39</i></div>
       <button type="button" class="jm__ember" aria-label="Провести огонёк к остановке">
         <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="#72371b" fill-opacity=".26" stroke="#ffe0a3" stroke-opacity=".7"/>
         <circle cx="40" cy="40" r="36" stroke="#ffe3a2" stroke-dasharray="1 5" fill="none"/>
