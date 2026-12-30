@@ -504,6 +504,7 @@
   }
   function endBridge() {
     bridgeOn = false; bridgeSeen = true; ui.page.inert = false;
+    AtlasProgress.earn('finaleCards');
     animate(ui.bridge, { opacity: [1, 0], duration: REDUCE ? 0 : 600, ease: 'inQuad', onComplete: () => { ui.bridge.hidden = true; ui.bridge.style.opacity = ''; } });
     animate(ui.page, { opacity: [0, 1], duration: REDUCE ? 0 : 900, delay: REDUCE ? 0 : 300, ease: 'outSine' });
     if (bridgeDone) { const r = bridgeDone; bridgeDone = null; r(); }
@@ -538,8 +539,8 @@
     window.BGM?.cue(root,.67,1300);
     animate(root, { opacity: [0, 1], duration: REDUCE ? 0 : 900, ease: 'outSine' });
     root.focus({ preventScroll: true });
-    // Мост с цифрами года показывается один раз за визит.
-    if (!bridgeSeen) { bridge().then(showThread); }
+    // После полуночи уже просмотренные карточки пропускаются и при новом визите.
+    if (!bridgeSeen && !(isNight() && AtlasProgress.has('finaleCards'))) { bridge().then(showThread); }
     else { ui.page.style.opacity = ''; showThread(); }
   }
   let bridgeSeen = false;

@@ -847,9 +847,8 @@
   // ---------- управление ----------
   // перед полётом игла (stops/guide.js) выходит из кнопки и протыкает Нижний Новгород
   let starting = false;
-  // 07.12: пока титул проявляется, невидимую кнопку не нажать: путь начинается только с экрана «1 077 км — Начать путь»
   const begin = () => {
-    if (starting || mode === 'travel' || +getComputedStyle(btnStart).opacity < 0.9 ||
+    if (btnStart.disabled || starting || mode === 'travel' ||
         document.querySelector('#lock:not(.is-open), #intro')) return;
     if (resumePending) return startTravel();
     starting = true;
@@ -1051,11 +1050,15 @@
       },
     }, 900)
     .add(endMk[CONFIG.from === 'minsk' ? 1 : 0].n, { scale: [0, 1], duration: REDUCE ? 0 : 600, ease: 'outBack(2)' }, 3300)
-    .add(btnStart, { opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 600 }, 3500);
+    .add(btnStart, {
+      opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 600,
+      onBegin: () => { btnStart.disabled = false; },
+    }, 3500);
   (window.LOCK_GATE || Promise.resolve()).then(() => {
     if (resumePending) offerResume();
     else if (!REDUCE) { tl.play(); return; }
     utils.set([intro, legend, btnStart], { opacity:1, translateY:0 });
+    btnStart.disabled = false;
     utils.set(endMk.map(m=>m.n), {scale:1});
     kmCount.textContent = fmt(CONFIG.totalKm);
     scaleFill.setAttribute('width','300');

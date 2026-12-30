@@ -2,7 +2,7 @@
 (() => {
   const key = 'liza.progress';
   const stops = [0,1,2,3,4,5,6,7,9,10,11]; // август без карточки, 12 — небо
-  const actions = ['sent','ember','letter','applause','window','b1','b2','reply','booking','call',
+  const actions = ['sent','ember','letter','applause','window','b1','b2','reply','booking','call','finaleCards',
     'mc1','mc2','mc3','mc4','house1','house3','house4','house5'];
   const photos = ['jan/stop','apr/zakat','apr/ikarus','aug/flowers','aug/note',
     'jun/mc1','jun/mc2','jun/mc3','jun/mc4','jun/house1','jun/house2','jun/house3','jun/house4','jun/house5'];
