@@ -175,6 +175,9 @@
   // самым дорогим вызовом в каждом кадре полёта камеры (замер: больше половины времени кадра)
   const ptAt = window.pathTable(route.d, lenAtPt).at;
   const stopLen = stopIdx.map((i) => lenAtPt[i]);
+  const lastStopLen = stopLen[stopLen.length - 1];
+  const lastStop = ptAt(lastStopLen);
+  const lastStopToCity = Math.hypot(B[0] - lastStop.x, B[1] - lastStop.y);
   const stopKm = stopT.map((t) => t * CONFIG.totalKm);
   [planReveal, threadReveal].forEach((p) => { p.style.strokeDasharray = `${TOTAL} ${TOTAL + 10}`; });
 
@@ -389,14 +392,22 @@
     return {p:ptAt(l),angle:Math.atan2(b.y-a.y,b.x-a.x)};
   }
   function placeNeedle() {
-    const {p,angle}=pose();
-    needle.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${angle*180/Math.PI}) scale(${THREAD.NK/cam.s})`);
-  }
-  function mapNeedle() {
-    const {p,angle}=pose(), u=[Math.cos(angle),Math.sin(angle)];
-    const [sx,sy]=toScreen(p.x,p.y);
-    const reach=THREAD.NL+12*THREAD.NK;
-    return {tip:[sx+u[0]*reach,sy+u[1]*reach],u};
+    const {p, angle} = pose();
+    const scale = THREAD.NK / cam.s;
+    let heading = angle, length = 1;
+    if (state.len > lastStopLen) {
+      const x = B[0] - p.x, y = B[1] - p.y;
+      const distance = Math.hypot(x, y);
+      const reach = 12 * scale + THREAD.NL / cam.s;
+      // Перед проколом доворачиваем остриё к городу. Затем оно стоит в
+      // проколе, а игла и петля укорачиваются по мере дошивания нити.
+      const start = Math.min(2 * reach, lastStopToCity);
+      const t = distance <= reach ? 1 : distance < start ? (start - distance) / (start - reach) : 0;
+      const turn = Math.atan2(y, x) - angle;
+      heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * t * t * (3 - 2 * t);
+      length = Math.min(1, distance / reach);
+    }
+    needle.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${heading * 180 / Math.PI}) scale(${scale * length} ${scale * Math.sqrt(length)})`);
   }
   let needleMotion;
   function tiltNeedle(inward) {
@@ -419,10 +430,12 @@
   function needleBack(done) {
     app.inert = false;
     if (done !== true && !btnOpen.hidden) btnOpen.focus({preventScroll:true});
-    needle.classList.remove('is-away');
-    sewMarker();
-    tiltNeedle(false);
-    if (current >= 0 && current < STOPS.length) pulse(current);
+    if (current < STOPS.length) {
+      needle.classList.remove('is-away');
+      sewMarker();
+      tiltNeedle(false);
+      if (current >= 0) pulse(current);
+    }
     animate(cardEl, { opacity: 1, translateY: 0, duration: REDUCE ? 0 : 450, ease: 'outCubic' });
     if(done===true && mode==='travel' && current>=0 && current<STOPS.length) {
       const completed=current;
@@ -433,16 +446,9 @@
     }
   }
   const cardEl = document.querySelector('.card');
-  // финал: игла уходит в карту, на небе её ведёт игла у звезды (stops/finale.js)
   function openFinale() {
+    clearTimeout(finaleTimer);
     app.inert = true;
-    if (window.THREAD && !needle.classList.contains('is-away')) {
-      const o = mapNeedle();
-      window.THREAD.setTheme('');
-      window.THREAD.placeAt(o.tip, o.u);
-      needle.classList.add('is-away');
-      window.THREAD.dive({ dur: 380 }).then(() => window.THREAD.hide());
-    } else needle.classList.add('is-away');
     window.FINALE.open(needleBack);
   }
   hudBar.style.width = '100%';
@@ -460,6 +466,7 @@
   }
   function setLen(len) {
     state.len = len;
+    needle.style.visibility = len >= TOTAL ? 'hidden' : '';
     tintNeedle(len);
     threadReveal.style.strokeDashoffset = TOTAL - len;
     const km = kmAtLen(len);
@@ -647,7 +654,7 @@
     calendar.style.setProperty('--days', day / 80);
     date.textContent = day === 50 ? '31 августа' : (day - 50) + ' сентября' + (day === 80 ? ' 2026' : '');
   }
-  let arrivalTimer, departureTimer;
+  let arrivalTimer, departureTimer, finaleTimer;
   function dismissCalendar() {
     clearTimeout(arrivalTimer);
     calendar.classList.remove('is-visible','is-arrived');
@@ -658,14 +665,14 @@
     if (cameraFlight && !cameraFlight.completed) cameraFlight.complete();
     if (i >= STOPS.length && window.FINALE) {
       if (current < STOPS.length) goFinale();
-      else if (moving) moving.complete();
-      else openFinale();
+      else if (!moving) openFinale();
       return;
     }
     // В обе стороны пропускаем только август.
     while (i >= 0 && i < STOPS.length && STOPS[i].skip) i += i > current ? 1 : -1;
     if (i < 0 || i >= STOPS.length || i === current) return;
     clearTimeout(departureTimer);
+    clearTimeout(finaleTimer);
     dismissCalendar();
     const crossing = current === FOG && i === SEPTEMBER && state.len < stopLen[SEPTEMBER];
     if (moving) moving.pause();
@@ -734,7 +741,9 @@
         finaleCard();
         animate(cardName, { opacity: [0, 1], translateY: [8, 0], duration: 420, ease: 'outCubic' });
         animate([cardMonth, cardCount], { opacity: 1, duration: 300 });
-        setTimeout(() => { if (mode === "travel" && current === STOPS.length && !document.querySelector('#finale:not([hidden])')) openFinale(); }, REDUCE ? 0 : 700);
+        finaleTimer = setTimeout(() => {
+          if (mode === 'travel' && current === STOPS.length) openFinale();
+        }, REDUCE ? 0 : 700);
       },
     });
     moving = REDUCE ? null : arrival;
@@ -825,6 +834,7 @@
     if (mode !== 'travel' || opening || document.querySelector('.stop,#finale:not([hidden]),#fork:not([hidden])')) return;
     clearTimeout(departureTimer);
     if (moving) moving.complete();
+    clearTimeout(finaleTimer);
     dismissCalendar();
     mode = 'overview'; app.classList.add('is-overview'); app.classList.remove('is-travel');
     btnStart.textContent = 'Продолжить путь';
@@ -852,8 +862,7 @@
   btnOpen.addEventListener('click', () => {
     if(opening || mode !== 'travel') return;
     if (current >= STOPS.length && window.FINALE) {
-      if (moving) moving.complete();
-      else openFinale();
+      if (!moving) openFinale();
       return;
     }
     const p = window.STOP_PAGES && window.STOP_PAGES[current];
