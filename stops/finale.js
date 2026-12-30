@@ -1,13 +1,12 @@
 /* Финал «Небо над Минском».
    С карты (после ноября) сначала мост: 5 карточек с цифрами года, в собственном темпе.
-   До полуночи 1.01.2027 (UTC+3) — намётка звезды и отсчёт. В полночь открывается «Наша звезда IV».
+   В полночь 1.01.2027 (UTC+3) соединяется нить. К «Нашей звезде IV» ведёт кнопка.
    Лиза касается неба, и нити из двух окон сплетаются в звезду. Дальше — письмо.
    Письмо: без файлов — текст на бумаге; с файлами из media/final/letter.js — фото письма от руки и голос. */
 (() => {
   'use strict';
   const { animate } = anime;
   const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const NS = 'http://www.w3.org/2000/svg';
   const MIDNIGHT = new Date('2027-01-01T00:00:00+03:00').getTime(); // одна полночь для Минска и Нижнего Новгорода
   const isNight = () => Date.now() >= MIDNIGHT;
 
@@ -36,7 +35,6 @@
   ];
   const fmtN = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
 
-  const el = (t, a, p) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (p) p.appendChild(n); return n; };
   const grainURL = window.atlasGrainURL;
 
   let root = null, ui = null;
@@ -47,7 +45,6 @@
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'fnH');
     root.innerHTML = `
       <div class="fn-grain" aria-hidden="true"></div>
-      <canvas class="fn-snow" aria-hidden="true"></canvas>
       <button class="fn-close" type="button" aria-label="Вернуться к карте"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
       <section class="fn-bridge" hidden aria-live="polite">
         <div class="fn-bcards"></div>
@@ -55,8 +52,13 @@
         <ol class="fn-bdots" aria-hidden="true">${FACTS.map(() => '<li></li>').join('')}</ol>
       </section>
       <main class="fn-page">
-        <header class="fn-head"><h1 id="fnH"></h1><p class="fn-sub"></p></header>
-        <div class="fn-space"><div class="fn-sky"><svg viewBox="-210 -210 420 420" aria-hidden="true"></svg></div></div>
+        <section class="fn-wait" hidden>
+          <header class="fn-head"><h1 id="fnH"></h1><p class="fn-sub"></p></header>
+          <canvas class="fn-thread" aria-hidden="true"></canvas>
+          <div class="fn-count" role="timer"><span></span><span></span></div>
+          <p class="fn-promise">В полночь нить соединится.</p>
+          <button type="button" class="fn-next" hidden disabled>Продолжить путь</button>
+        </section>
         <div class="iv-stage"><canvas aria-label="Две красные нити из окон Минска и Нижнего Новгорода сплетаются в звезду"></canvas>
 <button class="iv-start" type="button" disabled aria-label="Коснись звезды"></button>
 <button class="iv-again" type="button" aria-label="Смотреть сначала" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8.6 8.6 0 1 1 1 7M4 4v6h6"/></svg></button>
@@ -78,113 +80,15 @@
     const g = grainURL();
     root.querySelectorAll('.fn-grain').forEach((n) => { n.style.backgroundImage = `url(${g})`; });
 
-    // The full countdown SVG is only visible before midnight.
-    const dial = isNight() ? {} : buildDial();
-    function buildDial() {
-    const svg = root.querySelector('.fn-sky svg');
-    const R = 190;
-    const ringMarks = el('g',{class:'sky-dial'},svg);
-    for(let i=0;i<144;i++) {
-      el('path',{d:`M0 -197v${i%6 ? 3 : 7}`,transform:`rotate(${i*2.5})`},ringMarks);
-    }
-    el('circle', { r: R + 8, class: 'fn-rim2' }, svg);
-    el('circle', { r: R, class: 'fn-rim' }, svg);
-    [38, 76, 114, 152].forEach((r) => el('circle', { r, class: 'fn-grat' }, svg));
-    for (let h = 0; h < 24; h += 2) {
-      const a = h / 24 * Math.PI * 2 - Math.PI / 2;
-      el('line', { x1: Math.cos(a) * 20, y1: Math.sin(a) * 20, x2: Math.cos(a) * R, y2: Math.sin(a) * R, class: 'fn-grat' }, svg);
-      el('text', { x: Math.cos(a) * (R + 18), y: Math.sin(a) * (R + 18) + 3, 'text-anchor': 'middle', class: 'fn-deg' }, svg).textContent = h + 'ʰ';
-    }
-    // звёзды: постоянный рисунок (сид 2026), размер — как звёздная величина
-    let s = 2026; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 230; i++) {
-      const r = Math.sqrt(rnd()) * (R - 6), a = rnd() * Math.PI * 2, m = rnd();
-      const x = Math.cos(a) * r, y = Math.sin(a) * r; if (Math.hypot(x, y) < 66) continue;
-      if (m > .962) el('path',{class:'sky-glint',transform:`translate(${x} ${y})`,d:'M0 -5L.8 -.8L4 0L.8 .8L0 5L-.8 .8L-4 0L-.8 -.8Z'},svg);
-      el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: m > .97 ? 2.2 : m > .85 ? 1.4 : m > .55 ? .9 : .55, class: 'fn-st', opacity: m > .55 ? 1 : .6 }, svg);
-    }
-
-    // 07.12: созвездие года. 12 звёзд-месяцев по спирали от правого края к центру; через них нить года приходит к звезде.
-    // Туман (июль–сентябрь) — тусклые звёзды, нить там тонким пунктиром.
-    const MONTHS = ['дек', 'янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя'], FOG = [7, 8, 9];
-    const defs = el('defs', {}, svg);
-    const gl = el('radialGradient', { id: 'fnGlow', r: '.5' }, defs);
-    [[0, '#FFE9D6', .6], [.35, '#E8566C', .2], [1, '#E8566C', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, gl));
-    const sg = el('radialGradient', { id: 'fnSG', r: '.5' }, defs);
-    [[0, '#fff', .9], [1, '#fff', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, sg));
-    const mpts = MONTHS.map((_, i) => { const t = i / 11, a = (20 - t * 330) * Math.PI / 180, r = 156 - t * 76; return [Math.cos(a) * r, Math.sin(a) * r]; });
-    const glow = el('circle', { r: 84, fill: 'url(#fnGlow)', opacity: 0 }, svg);
-    const segG = el('g', {}, svg), segs = [];
-    const path = [...mpts, [0, 0]];
-    for (let i = 0; i < path.length - 1; i++) {
-      const fog = FOG.includes(i) || FOG.includes(i + 1) && i !== 6;
-      const ln = el('line', { x1: path[i][0].toFixed(1), y1: path[i][1].toFixed(1), x2: path[i][0].toFixed(1), y2: path[i][1].toFixed(1), class: fog ? 'fn-seg is-fog' : 'fn-seg' }, segG);
-      segs.push({ ln, a: path[i], b: path[i + 1], fog });
-    }
-    const mstars = mpts.map(([x, y], i) => {
-      const g = el('g', { class: 'fn-mstar' + (FOG.includes(i) ? ' is-fog' : '') }, svg);
-      const halo = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 11, fill: 'url(#fnSG)', opacity: 0 }, g);
-      el('path', { transform:`translate(${x} ${y})`,class:'fn-ray',d:'M0 -10L1.5 -1.5L8 0L1.5 1.5L0 10L-1.5 1.5L-8 0L-1.5 -1.5Z'},g);
-      const core = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: FOG.includes(i) ? 2 : 2.4, class: 'fn-mcore' }, g);
-      const l = Math.hypot(x, y) || 1;
-      const t = el('text', { x: (x + (i === 0 ? 2 : x / l * 24)).toFixed(1), y: (y + (i === 0 ? 21 : y / l * 21) + 4).toFixed(1), 'text-anchor': 'middle', class: 'fn-mlab' }, g);
-      t.textContent = MONTHS[i];
-      return { g, halo, core, fog: FOG.includes(i) };
-    });
-    // звезда: 4 длинных луча и 4 коротких, гладь с разделом
-    const C = { x: 0, y: 0 }, W = 11;
-    const rays = []; for (let k = 0; k < 8; k++) rays.push({ a: k * Math.PI / 4 - Math.PI / 2, L: k % 2 ? 30 : 62, w: k % 2 ? W * .7 : W });
-    const pts = []; rays.forEach((r) => { const aL = r.a - Math.PI / 8; pts.push([C.x + Math.cos(aL) * r.w, C.y + Math.sin(aL) * r.w], [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L]); });
-    const starD = 'M' + pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z';
-
-    // намётка: пунктир по контуру, по ней игла и пойдёт
-    const baste = el('path', { d: starD, class: 'fn-baste' }, svg);
-    // гладь с разделом: каждый луч — две половины, стежки косо от средней линии к краю, от центра к кончику.
-    // Стежок — нитка (основа + блик), половины чуть разного тона, как свет на шёлке.
-    const satin = el('g', { class: 'fn-satin' }, svg), stitches = [];
-    rays.forEach((r, ri) => {
-      const tip = [C.x + Math.cos(r.a) * r.L, C.y + Math.sin(r.a) * r.L];
-      [-1, 1].forEach((side) => {
-        const aS = r.a + side * Math.PI / 8, base = [C.x + Math.cos(aS) * r.w, C.y + Math.sin(aS) * r.w], n = Math.round(r.L / 1.5);
-        const lit = side < 0;
-        for (let i = 0; i < n; i++) {
-          const t = i / n, t2 = Math.min(1, t + .09);
-          const ax = C.x + (tip[0] - C.x) * t2, ay = C.y + (tip[1] - C.y) * t2;
-          const ex = base[0] + (tip[0] - base[0]) * t, ey = base[1] + (tip[1] - base[1]) * t;
-          const g = el('g', { opacity: 0, 'data-a': ri }, satin);
-          el('line', { x1: ax.toFixed(2), y1: ay.toFixed(2), x2: ex.toFixed(2), y2: ey.toFixed(2), class: lit ? 'fn-s1' : 'fn-s2' }, g);
-          // блик: тонкая светлая линия вдоль стежка, ближе к началу
-          const hx = ax + (ex - ax) * .12, hy = ay + (ey - ay) * .12, kx = ax + (ex - ax) * .72, ky = ay + (ey - ay) * .72;
-          el('line', { x1: hx.toFixed(2), y1: (hy - .45).toFixed(2), x2: kx.toFixed(2), y2: (ky - .45).toFixed(2), class: lit ? 'fn-h1' : 'fn-h2' }, g);
-          stitches.push({ g, x1: ax, y1: ay, x2: ex, y2: ey });
-        }
-      });
-    });
-    // контур — стебельчатый шов тонкой ниткой; в центре — узелок
-    const edge = el('path', { d: starD, class: 'fn-edge', opacity: 0 }, svg);
-    const knot = el('g', { class: 'fn-knot', opacity: 0 }, el('g', { transform: `translate(${C.x} ${C.y})` }, svg));
-    el('circle', { r: 4.6, class: 'fn-knot-c' }, knot);
-    el('path', { d: 'M-2.6 -1.2a2.8 2.8 0 0 1 3.8 -1.8M-1.4 2.4a2.8 2.8 0 0 0 3.6 -1.2', class: 'fn-knot-t' }, knot);
-    const ring = el('circle', { cx: mpts[0][0], cy: mpts[0][1], r: 8, class: 'fn-ring', opacity: 0 }, svg);
-    const hit = el('circle', { cx: 0, cy: 0, r: 200, class: 'fn-hit' }, svg);
-    // нить приходит с карты пути справа и доходит до звезды декабря; игла лежит у её конца
-    const tail = el('path', { class: 'fn-tail', d: `M 240 214 C 214 180, 190 120, ${mpts[0][0].toFixed(1)} ${mpts[0][1].toFixed(1)}` }, svg);
-    const needle = el('g', {}, svg);
-    el('path', { class: 'fn-needle-body', d: 'M 0 0 L 2.6 -16 L 2.4 -92 L -2.4 -92 L -2.6 -16 Z' }, needle);
-    el('ellipse', { class: 'fn-needle-eye', cx: 0, cy: -84, rx: 1.1, ry: 4.2 }, needle);
-    const NEEDLE_REST = { x: mpts[0][0] - 4, y: mpts[0][1] - 8, r: -150 };
-    const placeNeedle = (x, y, r) => needle.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r}) scale(.62)`);
-    placeNeedle(NEEDLE_REST.x, NEEDLE_REST.y, NEEDLE_REST.r);
-
-    return { baste, stitches, edge, knot, ring, hit, tail, needle, placeNeedle, NEEDLE_REST, segs, mstars, glow };
-    }
     ui = {
       h: root.querySelector('#fnH'), sub: root.querySelector('.fn-sub'), foot: root.querySelector('.fn-foot'),
-      snowCv: root.querySelector('.fn-snow'), letter: root.querySelector('.fn-letter'), veil: root.querySelector('.fn-veil'), sheet: root.querySelector('.fn-sheet'),
-      ...dial,
+      letter: root.querySelector('.fn-letter'), veil: root.querySelector('.fn-veil'), sheet: root.querySelector('.fn-sheet'),
+      wait: root.querySelector('.fn-wait'), thread: root.querySelector('.fn-thread'), stage: root.querySelector('.iv-stage'),
+      count: root.querySelector('.fn-count'), days: root.querySelector('.fn-count span'), clock: root.querySelector('.fn-count span:last-child'),
+      caption: root.querySelector('.fn-promise'), next: root.querySelector('.fn-next'),
       bridge: root.querySelector('.fn-bridge'), bcards: root.querySelector('.fn-bcards'), bdots: [...root.querySelectorAll('.fn-bdots li')],
       bnext: root.querySelector('.fn-bnext'),
-      page: root.querySelector('.fn-page'), sky: root.querySelector('.fn-sky'),
+      page: root.querySelector('.fn-page'),
     };
     root.querySelector('.fn-close').addEventListener('click', close);
     root.querySelector('.fn-sheet-close').addEventListener('click', closeLetter);
@@ -192,83 +96,236 @@
       if (bridgeOn && !ui.bnext.disabled) nextFact();
     });
     ui.bnext.addEventListener('keydown', e => { if (e.repeat && ['Enter',' '].includes(e.key)) e.preventDefault(); });
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) updateCountdown();
-    });
-    addEventListener('pageshow', updateCountdown);
+    ui.next.addEventListener('click', enterSky);
+    document.addEventListener('visibilitychange', () => syncThread(true));
+    addEventListener('pageshow', () => syncThread(true));
+    motion.addEventListener('change', () => syncThread());
+    new ResizeObserver(() => { lastMinute = null; syncThread(); }).observe(ui.thread);
     letterMedia();
     ui.veil.addEventListener('click', closeLetter);
     addEventListener('keydown', (e) => { if (!root.hidden && !document.querySelector('#fork:not([hidden])') && e.key === 'Escape') { e.stopPropagation(); ui.letter.classList.contains('is-open') ? closeLetter() : close(); } }, true);
   }
 
-  // ---------- снег ночью ----------
-  let snowRaf = 0;
-  function snow(on) {
-    cancelAnimationFrame(snowRaf); const cv = ui.snowCv, ctx = cv.getContext('2d');
-    if (!on || REDUCE) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
-    const dpr = Math.min(devicePixelRatio || 1, 2); let W = 0, H = 0;
-    const fit = () => { W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; };
-    fit();
-    const fl = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), z: .3 + Math.random() * .7, ph: Math.random() * 6.28 }));
-    let a = 0;
-    const frame = (t) => {
-      if (W !== cv.clientWidth) fit();
-      a = Math.min(1, a + .01);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-      for (const f of fl) {
-        f.y += (.25 + f.z * .7) / H; f.x += Math.sin(t / 1600 + f.ph) * .00025 * f.z;
-        if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
-        ctx.fillStyle = `rgba(220,230,234,${(.25 + f.z * .45) * a})`;
-        ctx.beginPath(); ctx.arc(f.x * W, f.y * H, .4 + f.z * 1.3, 0, 6.283); ctx.fill();
+  const ease = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  // Не пересчитываем скрутку и ворс на каждом кадре. Координата s закреплена
+  // за материалом: при натяжении волокна движутся вместе с изгибом.
+  function makeFibers(half) {
+    const fibers = [];
+    function add(i, radius, phase, color, size, front = false, hair = false) {
+      const seed = i * 27.31, core = i < 12;
+      const join = Math.round((core ? 3 : 7) * Math.sin(seed));
+      const reach = core ? 3 + 3 * Math.cos(seed) : -2 + 1.8 * Math.cos(seed);
+      const points = [];
+      for (let k = -half; k <= half; k++) {
+        const tip = Math.abs(k - join);
+        const s = k * 1.09;
+        const angle = s * .233 + .39 * Math.sin(s * .109) + phase;
+        if (front && Math.cos(angle) < .24) { points.push(null); continue; }
+        let offset = -radius * Math.sin(angle);
+        offset += .13 * Math.sin(.88 * s + seed) + .11 * Math.sin(s * .55 - seed);
+        if (hair) offset += 2.45 * Math.sin(s * .079 + seed) ** 15;
+        const spread = (core ? .49 : 2.4) * (i % 7 - 3) + .9 * Math.sin(seed + tip * .29);
+        const loose = ease(18, 0, tip) * (spread - offset * .85);
+        const shift = (k <= join ? -1 : 1) * ease(165, 0, tip);
+        points.push({ offset, loose, shift });
       }
-      snowRaf = requestAnimationFrame(frame);
-    };
-    snowRaf = requestAnimationFrame(frame);
+      fibers.push({ points, join, core, reach, color, size, delay: (i % 5) * .083 });
+    }
+    const base = ['#630b16','#450611','#841727','#510510'];
+    const shades = ['#681020','#861324','#ba3236','#8c0f1d','#b8242b','#ec8569','#7b0a1a'];
+    add(0, 0, 0, '#5d0916', 3.65);
+    for (let i = 0; i < 12; i++) add(i, 1.3 + .28 * (i % 4), i * 2.094, base[i % 4], 1.25);
+    // На лицевой стороне каждого витка — блики отдельных волокон.
+    for (let i = 0; i < 21; i++) {
+      add(i, 2.12 + .23 * Math.cos(7 * i), i * 2.094 + .115 * (i % 7), shades[i % 7], i < 12 ? .74 : .36, true);
+    }
+    for (let i = 21; i < 38; i++) {
+      add(i, 2.3 + .39 * Math.cos(i), i * 2.08, i % 2 ? '#881521a6' : '#ae342485', .27, false, i % 3 === 0);
+    }
+    return fibers;
   }
 
-  // ---------- состояния ----------
-  let timer = 0;
+  let fibers;
+  function drawThread(canvas, distance, seconds) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(devicePixelRatio || 1, 3, 1800 / w);
+    const scale = Math.min(w / 393, Math.max(h / 160, .8));
+    const stretch = w / (393 * scale);
+    const rise = Math.min(1, h / (160 * scale));
+    const width = Math.round(w * dpr), height = Math.round(h * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width; canvas.height = height;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, width * .516, height * .69);
+    ctx.clearRect(-w / scale, -h / scale, 2 * w / scale, 2 * h / scale);
+    ctx.lineJoin = ctx.lineCap = 'round';
+
+    const approach = ease(0, 1.24, seconds);
+    const tension = ease(1.24, 2.15, seconds) - .18 * ease(2.15, 2.74, seconds);
+    const gap = 14.5 + 7 * distance;
+    const slack = distance * 6 - 10 * (ease(1.42, 2.26, seconds) - .18 * ease(2.26, 2.74, seconds));
+    // Узлы кубических дуг: x, высота, наклон. Слабина выбирается от середины к краям.
+    const knots = [
+      [-203, 1 + slack * .45, -.72],
+      [-118 - slack * .56, -36 - slack * .64, 0],
+      [-37, -4 + slack * .38, .22 - .075 * approach],
+      [0, -2 - 4 * tension, .15],
+      [54 + slack * .3, 6 + slack * .5, 0],
+      [190, -86 + slack * .6, -.42]
+    ];
+    // В альбомной ориентации растягиваем дуги, сохраняя диаметр прядей.
+    for (const point of knots) {
+      point[0] *= stretch;
+      point[1] *= rise;
+      point[2] *= rise / stretch;
+    }
+    const half = Math.ceil(w / scale * .52) + 6;
+    const spine = [];
+    let segment = 0;
+    for (let x = -half; x <= half; x++) {
+      if (segment < knots.length - 2 && x > knots[segment + 1][0]) segment++;
+      const [x0, y0, m0] = knots[segment], [x1, y1, m1] = knots[segment + 1];
+      const u = Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+      const v = 1 - u;
+      const y = y0 + (y1 - y0) * u * u * (1 + 2 * v) + (x1 - x0) * u * v * (m0 * v - m1 * u);
+      const slope = 6 * u * v * (y1 - y0) / (x1 - x0) + m0 * v * (1 - 3 * u) + m1 * u * (3 * u - 2);
+      const normal = Math.sqrt(1 + slope * slope);
+      spine.push({y, normal});
+    }
+
+    function heightAt(x, offset) {
+      const i = Math.floor(x), f = x - i;
+      const p = spine[i + half], q = spine[i + half + 1] || p;
+      return p.y + f * (q.y - p.y) + offset * (p.normal + f * (q.normal - p.normal));
+    }
+    if (fibers?.[0].points.length !== spine.length) fibers = makeFibers(half);
+    // Длинные ворсинки встречаются первыми. У каждой пары свой стык,
+    // в конце обе половины лежат на одной непрерывной кривой.
+    for (const fiber of fibers) {
+      const {points, join, core, reach, delay, color, size} = fiber;
+      const close = ease(core ? .35 : .02, (core ? 1.36 : .94) + delay, seconds);
+      const twist = ease(.48 + delay, 1.6 + delay, seconds);
+      const end = (gap + reach) * (1 - close);
+      const path = new Path2D();
+      let pen = false;
+      for (let k = -half; k <= half; k++) {
+        const point = points[k + half];
+        if (!point) { pen = false; continue; }
+        const offset = point.offset + (1 - twist) * point.loose;
+        const x = k + end * point.shift;
+        const y = heightAt(x, offset);
+        if (pen) path.lineTo(x, y); else path.moveTo(x, y);
+        if (k === join && end > 0) path.moveTo(k + end, heightAt(k + end, offset));
+        pen = true;
+      }
+      if (fiber === fibers[0]) {
+        // Рассеянная тень под нитью и узкая контактная тень.
+        ctx.save();
+        ctx.translate(1, 7);
+        ctx.strokeStyle = 'rgba(83,37,18,.024)';
+        for (let n = 21; n >= 3; n -= 2) { ctx.lineWidth = n; ctx.stroke(path); }
+        ctx.translate(0, -4);
+        ctx.strokeStyle = 'rgba(63,20,10,.042)';
+        for (let n = 11; n >= 3; n -= 2) { ctx.lineWidth = n; ctx.stroke(path); }
+        ctx.restore();
+      }
+      ctx.strokeStyle = color; ctx.lineWidth = size; ctx.stroke(path);
+    }
+  }
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const plural = (d) => (d % 10 === 1 && d % 100 !== 11 ? 'день' : [2, 3, 4].includes(d % 10) && ![12, 13, 14].includes(d % 100) ? 'дня' : 'дней');
   const pad = (n) => String(n).padStart(2, '0');
-
-  let phase = '';
-  function resetStar() {
-    ui.stitches.forEach((st) => st.g.setAttribute('opacity', 0));
-    ui.segs.forEach((g) => { g.ln.setAttribute('x2', g.a[0].toFixed(1)); g.ln.setAttribute('y2', g.a[1].toFixed(1)); });
-    ui.mstars.forEach((m) => { m.halo.setAttribute('opacity', 0); m.g.classList.remove('is-lit'); });
-    ui.glow.setAttribute('opacity', 0); ui.glow.style.opacity = '';
-    [ui.edge, ui.knot, ui.ring].forEach((n) => { n.setAttribute('opacity', 0); n.style.opacity = ''; });
-    [ui.baste, ui.tail, ui.needle].forEach((n) => { n.style.opacity = ''; });
-    ui.placeNeedle(ui.NEEDLE_REST.x, ui.NEEDLE_REST.y, ui.NEEDLE_REST.r);
+  let phase = '', timer = 0, frame = 0, lastMinute;
+  function stopCountdown() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
   }
-  function showBefore() {
-    phase = 'before';
+  function showThread() {
+    phase = 'waiting';
     root.classList.remove('is-night');
-    ui.h.textContent = 'Небо над Минском';
+    ui.wait.hidden = false;
+    ui.wait.inert = false;
+    ui.h.textContent = 'Последняя ниточка';
     ui.sub.textContent = '1 января 2027, 00:00';
-    ui.foot.innerHTML = '<div class="fn-count"><span class="fn-cd"></span><small class="fn-cdu"></small></div><p class="fn-cap">Звезда загорится, когда в Минске и Нижнем Новгороде наступит Новый год</p>';
-    resetStar();
-    snow(false);
-    updateCountdown();
+    syncThread(true);
     preload();
   }
 
-  function updateCountdown() {
-    if (root.hidden || root.dataset.departing || phase !== 'before') return;
-    clearTimeout(timer);
-    timer = 0;
+  function syncThread(fresh = false) {
+    if (root.hidden || root.dataset.departing || !['waiting', 'joining', 'joined'].includes(phase)) return;
+    stopCountdown();
+    if (document.hidden) return;
     const ms = MIDNIGHT - Date.now();
-    if (ms <= 0) { ready(); return; }
-
-    const seconds = Math.ceil(ms / 1000);
-    const d = Math.floor(seconds / 86400);
-    const h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60, s = seconds % 60;
-    const time = `${pad(h)}:${pad(m)}:${pad(s)}`;
-    ui.foot.querySelector('.fn-cd').textContent = d > 0 ? d : time;
-    ui.foot.querySelector('.fn-cdu').textContent = d > 0 ? `${plural(d)} ${time}` : '';
-    timer = setTimeout(updateCountdown, ms % 1000 || 1000);
+    if (ms > 0) {
+      root.classList.remove('is-joining');
+      phase = 'waiting';
+      ui.next.hidden = ui.next.disabled = true;
+      ui.count.hidden = ui.caption.hidden = false;
+      const seconds = Math.ceil(ms / 1000), days = Math.floor(seconds / 86400);
+      ui.days.classList.toggle('short', days < 10);
+      ui.days.textContent = days + ' ' + plural(days);
+      ui.clock.textContent = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map(pad).join(':');
+      // За минуту кончик проходит меньше сотой доли пикселя.
+      const minute = Math.ceil(ms / 60000);
+      if (fresh || minute !== lastMinute) drawThread(ui.thread, Math.min(1, ms / (48 * 3600000)), 0);
+      lastMinute = minute;
+      timer = setTimeout(syncThread, ms % 1000 || 1000);
+      return;
+    }
+    lastMinute = null;
+    const elapsed = fresh || motion.matches || phase === 'joined' ? 3.2 : -ms / 1000;
+    drawThread(ui.thread, 0, elapsed);
+    if (elapsed < 2.74) {
+      if (phase !== 'joining') {
+        phase = 'joining';
+        if (+root.style.opacity >= .999) root.classList.add('is-joining');
+        ui.days.textContent = '0 дней';
+        ui.clock.textContent = '00:00:00';
+      }
+      frame = requestAnimationFrame(() => syncThread());
+      return;
+    }
+    root.classList.remove('is-joining');
+    if (phase === 'joined') return;
+    const reveal = () => {
+      phase = 'joined';
+      ui.count.hidden = ui.caption.hidden = true;
+      ui.next.hidden = ui.next.disabled = false;
+    };
+    if (elapsed >= 3.2) { reveal(); return; }
+    const fade = 3200 + ms;
+    for (const node of [ui.count, ui.caption]) node.animate({opacity:[fade / 460, 0]}, fade);
+    timer = setTimeout(() => {
+      reveal();
+      ui.next.animate({opacity:[0, 1]}, 540);
+    }, fade);
   }
 
+  function enterSky() {
+    if (phase !== 'joined' || ui.next.disabled || root.dataset.departing) return;
+    if (!isNight()) { syncThread(true); return; }
+    ui.next.disabled = true;
+    ui.wait.inert = true;
+    ready();
+  }
+  function unveilSky() {
+    if (ui.wait.hidden) { ui.stage.inert = false; return; }
+    const finish = () => {
+      ui.wait.hidden = true;
+      fibers = null;
+      ui.h.textContent = 'Полночь';
+      ui.sub.textContent = 'Минск и Нижний Новгород';
+      ui.stage.inert = false;
+    };
+    if (motion.matches) { finish(); return; }
+    ui.wait.animate({opacity:[1, 0]}, {duration:900, easing:'ease-in-out', fill:'forwards'}).onfinish = finish;
+  }
 
   let movie, picture, layers, generation = 0;
   // Fetch once, without competing with voice or video in the current scene.
@@ -303,8 +360,7 @@
     window.BGM?.cue(root,.32,1700);
     phase = 'ready';
     root.classList.add('is-night','iv');
-    ui.h.textContent = 'Полночь';
-    ui.sub.textContent = 'Минск и Нижний Новгород';
+    ui.stage.inert = true;
     const start = root.querySelector('.iv-start'), again = root.querySelector('.iv-again');
     again.hidden = true;
     start.disabled = true;
@@ -342,8 +398,11 @@
       ui.foot.replaceChildren();
       start.onclick = again.onclick = play;
       start.disabled = false;
+      unveilSky();
     } catch (error) {
       if (id !== generation) return;
+      ui.stage.inert = false;
+      unveilSky();
       start.hidden = true;
       ui.foot.innerHTML = '<p>Не удалось открыть небо</p><button class="fn-btn">Попробовать снова</button><button class="fn-btn">Открыть письмо</button>';
       ui.foot.firstElementChild.nextElementSibling.onclick = () => { picture=layers=null; ready(); };
@@ -469,10 +528,6 @@
   }
 
   let onClose = null;
-  function sky() {
-    if (isNight()) ready();
-    else showBefore();
-  }
   function open(cb) {
     if (!root) build();
     if (!root.hidden) return;
@@ -484,15 +539,17 @@
     animate(root, { opacity: [0, 1], duration: REDUCE ? 0 : 900, ease: 'outSine' });
     root.focus({ preventScroll: true });
     // Мост с цифрами года показывается один раз за визит.
-    if (!bridgeSeen) { bridge().then(sky); }
-    else { ui.page.style.opacity = ''; sky(); }
+    if (!bridgeSeen) { bridge().then(showThread); }
+    else { ui.page.style.opacity = ''; showThread(); }
   }
   let bridgeSeen = false;
   function close() {
     if (!root || root.hidden || root.dataset.departing) return;
     root.dataset.departing = '1';
+    root.classList.remove('is-joining');
     window.BGM?.release(root);
-    clearTimeout(timer); timer = 0;
+    stopCountdown();
+    phase = '';
     ++generation; movie?.pause(true);
     if (bridgeOn) {
       bridgeOn = false; ++bridgeGeneration;
@@ -502,7 +559,10 @@
 
     if (ui.letterVoice) ui.letterVoice.pause && ui.letterVoice.pause();
     animate(root, { opacity: 0, duration: REDUCE ? 0 : 500, ease: 'inSine' }).then(() => {
-      root.hidden = true; snow(false);
+      root.hidden = true;
+      ui.wait.getAnimations({subtree:true}).forEach(a => a.cancel());
+      ui.wait.hidden = true;
+      fibers = null;
       movie?.destroy(); movie = picture = layers = null;
       root.querySelector('.iv-start').onclick = root.querySelector('.iv-again').onclick = null;
       root.classList.remove('iv');
