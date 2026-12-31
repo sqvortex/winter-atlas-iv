@@ -35,10 +35,11 @@
   // ---------- элементы ----------
   const $ = (s) => document.querySelector(s);
   const app = $('#app'), svg = $('#map'), labelsEl = $('#labels'), fogCv = $('#fog');
-  const kmCount = $('#kmCount'), scaleFill = document.querySelector('.scale__fill');
+  const kmCount = $('#kmCount'), scaleFill = $('.scale__fill'), scaleCaption = $('.scale__cap');
   const hudKm = $('#hudKm'), hudBar = $('#hudBar');
   const cardMonth = $('#cardMonth'), cardName = $('#cardName'), cardCount = $('#cardCount');
   const btnStart = $('#btnStart'), btnPrev = $('#btnPrev'), btnNext = $('#btnNext'), btnOverview = $('#btnOverview');
+  const intro = $('.intro'), legend = $('.legend');
   const knotsEl = $('#knots'), btnOpen = $('#btnOpen');
 
   const el = (tag, attrs = {}, parent) => {
@@ -213,7 +214,7 @@
     addLabel('lb-city r' + c.r, c.n, c.x, c.y, { min: c.r >= 4 ? .9 : .62 });
   });
   // концы пути
-  const endMk = [];
+  const endMk = [], endLabels = [];
   Object.entries(M.ends).forEach(([k, e]) => {
     const m = addLabel('mk-end', '', e[0], e[1], { ax: -50, ay: -50 });
     endMk.push(m);
@@ -221,6 +222,7 @@
     const lbl = addLabel('lb-end', '', e[0], e[1], { ax: west ? -20 : -100, ay: west ? 0 : -100, ox: west ? 0 : 6, oy: west ? 15 : -15, clamp: true });
     lbl.n.style.textAlign = west ? 'left' : 'right';
     lbl.n.innerHTML = west ? `${CITY[k]}<small>${WHO[k]}</small>` : `<small>${WHO[k]}</small>${CITY[k]}`;
+    endLabels.push({ label: lbl, west });
   });
   // остановки
   const stopMk = STOPS.map((s, i) => {
@@ -244,15 +246,62 @@
       ...stopPts.map((p, i) => STOPS[i].skip ? 0 : threshold(p, 78, 32)));
   }
   // засечки рамки
-  const tickLabels = M.ticks.map((t) => {
-    const x = t.e === 't' || t.e === 'b' ? t.v : (t.e === 'l' ? px0 : px1);
-    const y = t.e === 'l' || t.e === 'r' ? t.v : (t.e === 't' ? py0 : py1);
+  const topTickOffset = -12, bottomTickOffset = 17;
+  const tickLabelEdges = { t: [], b: [], l: [], r: [] };
+  M.ticks.forEach((t) => {
+    const horizontal = t.e === 't' || t.e === 'b';
+    const x = horizontal ? t.v : (t.e === 'l' ? px0 : px1);
+    const y = horizontal ? (t.e === 't' ? py0 : py1) : t.v;
     const o = addLabel('lb-tick', t.l, x, y, {
       ax: t.e === 'l' ? -100 : t.e === 'r' ? 0 : -50, ay: t.e === 't' ? -100 : t.e === 'b' ? 0 : -50,
-      ox: t.e === 'l' ? -12 : t.e === 'r' ? 12 : 0, oy: t.e === 't' ? -12 : 0, max: 'o',
+      ox: t.e === 'l' ? -12 : t.e === 'r' ? 12 : 0, oy: t.e === 't' ? topTickOffset : t.e === 'b' ? bottomTickOffset : 0, max: 'o',
     });
-    return o;
+    o.tickShift = 0;
+    o.tickHorizontal = horizontal;
+    const guide = el('line', { class: 'tick-guide', visibility: 'hidden' }, plateG);
+    tickLabelEdges[t.e].push({ o, guide, value: t.v });
   });
+  Object.values(tickLabelEdges).forEach(edge => edge.sort((a, b) => a.value - b.value));
+
+  function layoutTickLabels(scale) {
+    let changed = false;
+    for (const edge of Object.values(tickLabelEdges)) {
+      let end = -Infinity;
+      const shifts = edge.map(({ o, value }) => {
+        const half = (o.tickHorizontal ? o.n.offsetWidth : o.n.offsetHeight) / 2;
+        const target = value * scale;
+        const center = Math.max(target, end + 2 + half);
+        end = center + half;
+        return center - target;
+      });
+      // Расширяем ряд симметрично, сохраняя порядок и привязку к засечкам.
+      const lastShift = shifts[shifts.length - 1];
+      let centerShift = lastShift / 2;
+      const first = edge[0].o, last = edge[edge.length - 1].o;
+      if (!first.tickHorizontal) {
+        // На короткой рамке боковые столбцы не должны заходить в углы к рядам долгот.
+        const top = first.y * scale - centerShift - first.n.offsetHeight / 2;
+        const bottom = last.y * scale + lastShift - centerShift + last.n.offsetHeight / 2;
+        const minShift = py0 * scale + topTickOffset + 2 - top;
+        const maxShift = py1 * scale + bottomTickOffset - 2 - bottom;
+        centerShift -= Math.max(minShift, Math.min(0, maxShift));
+      }
+      edge.forEach(({ o, guide }, index) => {
+        const shift = (shifts[index] - centerShift) / scale;
+        if (shift === o.tickShift && (!shift || scale === overviewCam.s)) return;
+        changed ||= shift !== o.tickShift;
+        o.tickShift = shift;
+        guide.setAttribute('visibility', shift ? 'visible' : 'hidden');
+        if (!shift) return;
+        const direction = Math.sign(o.tickHorizontal ? o.oy : o.ox);
+        guide.setAttribute('x1', o.x + (o.tickHorizontal ? 0 : direction * 6 / scale));
+        guide.setAttribute('y1', o.y + (o.tickHorizontal ? direction * 6 / scale : 0));
+        guide.setAttribute('x2', o.x + (o.tickHorizontal ? shift : (o.ox - direction * 2) / scale));
+        guide.setAttribute('y2', o.y + (o.tickHorizontal ? (o.oy - direction * 2) / scale : shift));
+      });
+    }
+    return changed;
+  }
 
   // ---------- камера ----------
   const cam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2, s: 0.3 };
@@ -260,31 +309,63 @@
   const toScreen = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
   let overviewCam = { ...cam }, focus = { x: 0, y: 0 };
 
-  function layout() {
-    W = innerWidth; H = innerHeight;
-    sT = Math.min(W, H * 0.75) / 340;
-    // обзор: лист между заголовком и легендой
-    const ib = document.querySelector('.intro').getBoundingClientRect();
-    const lg = document.querySelector('.legend').getBoundingClientRect();
-    const top = ib.bottom + 30, bottom = lg.top - 30;
+  const titleViewport = window.visualViewport;
+  function layoutOverviewEndLabels(scale, resumeTitle) {
+    const frameWidth = (px1 - px0) * scale;
+    const compact = (resumeTitle || W <= 360) && frameWidth < 180;
+    if (compact) app.style.setProperty('--overview-end-width', Math.max(1, Math.floor(frameWidth - 8)) + 'px');
+    else app.style.removeProperty('--overview-end-width');
+    app.classList.toggle('has-compact-end-labels', compact);
+
+    let changed = false;
+    for (const { label: o, west } of endLabels) {
+      let dx = 0, dy = 0;
+      if (mode === 'overview' && (compact || resumeTitle)) {
+        const width = o.n.offsetWidth, height = o.n.offsetHeight;
+        const naturalLeft = o.x * scale + o.ox + o.ax * width / 100;
+        const naturalTop = o.y * scale + o.oy + o.ay * height / 100;
+        const minLeft = px0 * scale + 4, maxLeft = px1 * scale - 4 - width;
+        // На титуле продолжения держим названия у городов и в пределах рамки.
+        const left = resumeTitle ? Math.max(minLeft, Math.min(naturalLeft, maxLeft)) : west ? minLeft : maxLeft;
+        const top = resumeTitle
+          ? Math.max(py0 * scale + 4, Math.min(naturalTop, py1 * scale - 4 - height))
+          : west ? py1 * scale + bottomTickOffset - 4 - height : py0 * scale + topTickOffset + 4;
+        dx = (left - naturalLeft) / scale;
+        dy = (top - naturalTop) / scale;
+        o.w = width;
+      }
+      changed ||= dx !== (o.overviewDx ?? 0) || dy !== (o.overviewDy ?? 0);
+      o.overviewDx = dx;
+      o.overviewDy = dy;
+    }
+    return changed;
+  }
+
+  function layoutOverview() {
+    const viewport = titleViewport?.scale <= 1.01 ? titleViewport : null;
+    const visibleTop = Math.max(0, viewport?.offsetTop ?? 0);
+    const visibleHeight = Math.min(H - visibleTop, viewport?.height || H);
+    app.style.setProperty('--title-top', visibleTop + 'px');
+    app.style.setProperty('--title-bottom', H - visibleTop - visibleHeight + 'px');
+    app.style.setProperty('--title-height', visibleHeight + 'px');
+
+    // offset* измеряет блоки без временных смещений анимации.
+    const resumeTitle = mode === 'overview' && app.classList.contains('has-resume-title');
+    // На титуле продолжения внешние поля нужны только для рамки и засечек.
+    const verticalMargin = resumeTitle ? 18 : 30;
+    const horizontalMargin = resumeTitle ? 32 : 64;
+    const top = intro.offsetTop + intro.offsetHeight + verticalMargin;
+    const bottom = legend.offsetTop - verticalMargin;
     const pw = px1 - px0, ph = py1 - py0;
-    sO = Math.min((Math.min(W, 640) - 64) / pw, Math.max(80, bottom - top) / ph);
+    sO = Math.min((Math.min(W, 640) - horizontalMargin) / pw, Math.max(1, bottom - top) / ph);
     const cyScreen = (top + bottom) / 2;
-    overviewCam = { x: (px0 + px1) / 2, y: (py0 + py1) / 2 - (cyScreen - H / 2) / sO, s: sO };
-    cardTop = cardEl.offsetTop;
-    hudBottom = document.querySelector('.hud').getBoundingClientRect().bottom;
-    anchor = null;
-    labels.forEach((o) => { o.w = o.secondary || o.clamp || o.month ? o.n.offsetWidth : 0; o.tf = ''; }); lastS = 0;
-    // фокус пути: центр свободной от картуша области
-    const card = document.querySelector('.card__inner').getBoundingClientRect();
-    if (W >= 760) focus = { x: (W - 428) / 2 - W / 2, y: 0 };
-    else focus = { x: 0, y: (70 + (H - card.height - 24)) / 2 - H / 2 };
+    const y = (py0 + py1) / 2 - (cyScreen - H / 2) / sO;
+    const tickLabelsChanged = !resumeTitle && layoutTickLabels(sO);
+    const endLabelsChanged = layoutOverviewEndLabels(sO, resumeTitle);
+    if (sO === overviewCam.s && y === overviewCam.y) return tickLabelsChanged || endLabelsChanged;
+    overviewCam = { x: (px0 + px1) / 2, y, s: sO };
     // рамка и засечки в единицах карты (постоянные пиксели при обзоре)
     const gap = 5 / sO, tl = 6 / sO;
-    // Отсчитываем просвет от конца засечки, независимо от метрик шрифта Safari.
-    tickLabels.forEach((o, i) => {
-      if (M.ticks[i].e === 'b') o.oy = Math.max(gap, tl) * sO + 11;
-    });
     neatOut.setAttribute('x', px0 - gap); neatOut.setAttribute('y', py0 - gap);
     neatOut.setAttribute('width', px1 - px0 + gap * 2); neatOut.setAttribute('height', py1 - py0 + gap * 2);
     tickEls.forEach(({ t, line }) => {
@@ -295,6 +376,21 @@
       else a = [px1, t.v, px1 + tl, t.v];
       line.setAttribute('x1', a[0]); line.setAttribute('y1', a[1]); line.setAttribute('x2', a[2]); line.setAttribute('y2', a[3]);
     });
+    return true;
+  }
+
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    sT = Math.min(W, H * 0.75) / 340;
+    layoutOverview();
+    cardTop = cardEl.offsetTop;
+    hudBottom = document.querySelector('.hud').getBoundingClientRect().bottom;
+    anchor = null;
+    labels.forEach((o) => { o.w = o.secondary || o.clamp || o.month ? o.n.offsetWidth : 0; o.tf = ''; }); lastS = 0;
+    // фокус пути: центр свободной от картуша области
+    const card = document.querySelector('.card__inner').getBoundingClientRect();
+    if (W >= 760) focus = { x: (W - 428) / 2 - W / 2, y: 0 };
+    else focus = { x: 0, y: (70 + (H - card.height - 24)) / 2 - H / 2 };
     fogCv.width = Math.round(W * DPR * 0.5); fogCv.height = Math.round(H * DPR * 0.5);
     maskCv.width = fogCv.width; maskCv.height = fogCv.height;
   }
@@ -349,7 +445,15 @@
     // в пути верхняя полоса под счётчиком километров свободна от подписей
     const hudLine = mode === 'travel' ? hudBottom + 12 : -1e9;
     for (const o of labels) {
-      const [sx, sy] = toScreen(o.x, o.y);
+      let [sx, sy] = toScreen(o.x, o.y);
+      if (o.tickShift && mode === 'overview') {
+        if (o.tickHorizontal) sx += o.tickShift * cam.s;
+        else sy += o.tickShift * cam.s;
+      }
+      if (o.overviewDx !== undefined && mode === 'overview') {
+        sx += o.overviewDx * cam.s;
+        sy += o.overviewDy * cam.s;
+      }
       const min = o.min === 'o' ? 0 : o.min * sT, max = o.max === 'o' ? sO * 1.5 : o.max * sT;
       const outPlate = o.plate && cam.s < sO * 1.5 && (o.x < px0 + 40 || o.x > px1 - 40 || o.y < py0 + 20 || o.y > py1 - 20);
       const markerX = o.month ? (o.pinX-cam.x)*cam.s+W/2 : sx;
@@ -751,7 +855,6 @@
 
   // ---------- режимы ----------
   function showOverviewUI(show, instant = false) {
-    const intro = document.querySelector('.intro'), legend = document.querySelector('.legend');
     const travel = [document.querySelector('.card'), document.querySelector('.hud'), btnOverview];
     legend.inert = !show;
     if (REDUCE || instant) {
@@ -770,6 +873,15 @@
 
   // Восстановление не вызывает go(): нет перелётов, календаря и автозапуска сцен.
   let resumePending = AtlasProgress.resume;
+  const savedLength = () => AtlasProgress.last === STOPS.length ? TOTAL : stopLen[AtlasProgress.last];
+  function showRemainingDistance(len) {
+    const remaining = Math.max(0, 1 - len / TOTAL);
+    app.classList.add('has-resume-title');
+    kmCount.textContent = fmt(CONFIG.totalKm * remaining);
+    scaleFill.setAttribute('width', (300 * remaining).toFixed(1));
+    scaleCaption.textContent = 'Осталось до Минска';
+  }
+
   function offerResume() {
     const stop = STOPS[AtlasProgress.last];
     const label = document.createElement('p');
@@ -788,14 +900,16 @@
     btnStart.before(label);
     btnStart.after(restart);
     legend.classList.add('returning');
+    showRemainingDistance(savedLength());
   }
   function restoreMap() {
     resumePending = false;
     legend.querySelector('.resume-label').remove();
     legend.querySelector('.restart').remove();
     legend.classList.remove('returning');
+    layoutOverview();
     current = AtlasProgress.last;
-    const len = current === STOPS.length ? TOTAL : stopLen[current];
+    const len = savedLength();
     app.classList.add('restoring');
     showOverviewUI(false, true);
     for (const i of AtlasProgress.completed) markComplete(i);
@@ -817,6 +931,9 @@
   function startTravel() {
     if (mode === 'travel') return;
     mode = 'travel'; app.classList.remove('is-overview'); app.classList.add('is-travel');
+    if (app.classList.contains('has-compact-end-labels')) {
+      endLabels.forEach(({ label }) => { label.w = label.n.offsetWidth; });
+    }
     stopMk.forEach(({mk})=>{mk.n.tabIndex=0;});
     if (resumePending) return restoreMap();
     showOverviewUI(false);
@@ -838,9 +955,11 @@
     dismissCalendar();
     mode = 'overview'; app.classList.add('is-overview'); app.classList.remove('is-travel');
     btnStart.textContent = 'Продолжить путь';
+    showRemainingDistance(state.len);
     animate(needle, { opacity: 0, duration: REDUCE?0:300 });
     stopMk.forEach(({mk})=>{mk.n.tabIndex=-1;});
     showOverviewUI(true);
+    layoutOverview();
     flyTo(overviewCam, REDUCE ? 0 : 1500);
   }
 
@@ -1024,14 +1143,27 @@
   }
 
   // ---------- старт ----------
+  if (resumePending) offerResume();
   layout();
   Object.assign(cam, overviewCam);
-  setLen(0);
+  setLen(resumePending ? savedLength() : 0);
   planReveal.style.strokeDashoffset = TOTAL;
   applyCam();
   requestAnimationFrame(fogLoop);
 
-  const intro = document.querySelector('.intro'), legend = document.querySelector('.legend');
+  function refreshOverview() {
+    if (mode !== 'overview' || titleViewport?.scale > 1.01 || !layoutOverview()) return;
+    lastS = 0;
+    Object.assign(cam, overviewCam);
+    applyCam();
+  }
+  titleViewport?.addEventListener('resize', refreshOverview);
+  titleViewport?.addEventListener('scroll', refreshOverview);
+  document.fonts?.addEventListener('loadingdone', refreshOverview);
+  const titleObserver = new ResizeObserver(refreshOverview);
+  titleObserver.observe(intro);
+  titleObserver.observe(legend);
+
   utils.set([intro, legend, btnStart], { opacity: 0 });
   utils.set(endMk.map((m) => m.n), { scale: 0 });
   const cnt = { v: 0, p: 0 };
@@ -1054,14 +1186,17 @@
       opacity: [0, 1], translateY: [8, 0], duration: REDUCE ? 0 : 600,
       onBegin: () => { btnStart.disabled = false; },
     }, 3500);
-  (window.LOCK_GATE || Promise.resolve()).then(() => {
-    if (resumePending) offerResume();
-    else if (!REDUCE) { tl.play(); return; }
+  (window.LOCK_GATE || Promise.resolve()).then(async () => {
+    await document.fonts?.ready;
+    refreshOverview();
+    if (!resumePending && !REDUCE) { tl.play(); return; }
     utils.set([intro, legend, btnStart], { opacity:1, translateY:0 });
     btnStart.disabled = false;
     utils.set(endMk.map(m=>m.n), {scale:1});
-    kmCount.textContent = fmt(CONFIG.totalKm);
-    scaleFill.setAttribute('width','300');
+    if (!resumePending) {
+      kmCount.textContent = fmt(CONFIG.totalKm);
+      scaleFill.setAttribute('width','300');
+    }
     plan.removeAttribute('mask');
   });
 })();
