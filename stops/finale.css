@@ -106,6 +106,7 @@ body:has(#finale.is-joining) #app { opacity:0; }
 .fn-cap--c { margin: 0 auto 18px; text-align: center; font: italic 400 17px/1.4 var(--serif); color: var(--fg); }
 
 .fn-print img[src$="leto.jpg"] { object-position: center top; }
+.fn-print img[src$="april-morning.png"] { aspect-ratio: auto 1170 / 1004; object-fit: contain; }
 .fn-print { width: min(62vw, 230px, 35svh); }
 @media (max-height: 700px) {
   .fn-foot { gap: 7px; }
@@ -117,6 +118,7 @@ body:has(#finale.is-joining) #app { opacity:0; }
   .fn-foot .fk-hint-line { font-size: 14px; }
   .fn-foot .fk-msg:empty { min-height: 0; }
   .fn-print { margin-bottom: 16px; }
+  .fn-print:has(img[src$="april-morning.png"]) { width: min(54vw, 30svh); }
   .fn-bcap { margin-top: 10px; }
   .fn-bcard.has-photo .fn-bnum { font-size: 52px; }
 }

@@ -29,7 +29,7 @@
   const FACTS = [
     { n: 1077, unit: 'км', cap: 'от Нижнего Новгорода до&nbsp;Минска по&nbsp;прямой', photo: 'media/final/zakat.jpg', r: -3 },
     { n: 31044, unit: 'сообщения', cap: 'с 19 декабря 2025 по&nbsp;23&nbsp;ноября 2026', photo: 'media/final/leto.jpg', r: 2.5 },
-    { n: 28, unit: 'утренних пожеланий', cap: 'от тебя в&nbsp;апреле' },
+    { n: 28, unit: 'утренних пожеланий', cap: 'от тебя в&nbsp;апреле', photo: 'media/final/april-morning.png', r: -2.5 },
     { n: 80, unit: 'дней тумана', cap: 'с 12 июля по&nbsp;30&nbsp;сентября. Первой «привет» написала ты' },
     { t: '8 ч 2 мин', unit: 'на звонке', cap: 'самый длинный разговор, 17&nbsp;ноября', photo: 'media/final/sviter.jpg', r: -2 },
   ];
