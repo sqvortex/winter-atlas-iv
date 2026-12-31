@@ -2,6 +2,8 @@
 #lock { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: var(--snow); color: var(--ink); font-family: var(--sans); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .unlocked #lock { display: none; }
 #lock.is-open { pointer-events: none; }
+/* Слои компаса готовы к сжатию ещё до выхода иглы. */
+#lock.is-exiting :is(.lk-cmp, .lk-ice, .lk-fx, .lk-labs) { will-change: transform, opacity; }
 .lk-grain { position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply; background-size: 220px 220px; z-index: 1; }
 
 /* сетка атласа и рамка */

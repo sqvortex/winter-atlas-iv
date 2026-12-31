@@ -598,6 +598,7 @@
     await play(o, { p: 1, duration: D(1100), ease: 'inOutSine', onUpdate: () => { route.style.strokeDasharray = `${f(routeLen * o.p)} ${f(routeLen + 20)}`; } });
     route.style.strokeDasharray = '';
     route.classList.add('is-sewn');
+    if (!REDUCE) lock.classList.add('is-exiting');
     animate(herDot, { scale: [1, 1.7, 1], duration: D(700), ease: 'outBack(3)' });
     animate(herLab, { translateY: [6, 0], opacity: [0.6, 1], duration: D(600), ease: 'outCubic' });
     animate(pulse, { r: [5, R * 0.3], opacity: [0.9, 0], duration: D(1200), ease: 'outCubic' });
