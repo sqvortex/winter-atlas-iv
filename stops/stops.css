@@ -161,6 +161,7 @@
 .fogcv.is-wipe { pointer-events: auto; touch-action: none; cursor: grab; }
 .fc-after { position: absolute; z-index: 2; left: 24px; right: 24px; top: 42%; margin: 0; text-align: center; font: italic 400 26px/1.3 var(--serif); color: #1E2C40; text-wrap: balance; }
 .fc-hello .msg__text { font-size: 30px; font-style: italic; text-shadow: 0 0 18px rgba(238, 242, 241, .35); }
+.fc-sep .quote .fc-continuation { margin-top: clamp(-56px, calc(168px - 32vh), 22px); }
 .fc-sep .fc-epilogue { margin-top: 24px; text-align: center; }
 .fc-sep .fc-epilogue[aria-hidden="true"] { visibility: hidden; }
 .fc-sep .fc-epilogue svg {
